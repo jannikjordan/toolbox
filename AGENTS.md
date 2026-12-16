@@ -7,9 +7,9 @@ Instructions for every AI agent (Claude Code, Codex, others) working in this rep
 Toolbox: a suite of small browser tools (text converters, generators, file helpers).
 Everything runs client-side. No server, no tracking, no network calls.
 
-- Repo: `jannikjordan/toolbox`. Default branch: `main`. Work on feature branches, merge by PR.
-- Hosting: Cloudflare Pages (build `npm run build`, output `dist`).
-- Releases: push a tag `vX.Y.Z`, the Release workflow attaches a zip of `dist/`.
+- Repo: `jannikjordan/toolbox`. Default branch: `dev` (staging). Work on feature branches, open PRs against `dev`. Never open PRs against `main`: `promote.yml` does that.
+- Hosting: Cloudflare Pages (build `npm run build`, output `dist`). `main` is toolbox.jannikjordan.de, `dev` is toolbox-dev.jannikjordan.de.
+- Releases: automatic on every merge to `main` (tag `YYYY.MM.V`, notes from commit subjects, zip of `dist/`). Do not create tags by hand.
 
 ## Hard constraints
 
@@ -36,7 +36,8 @@ src/ui/components.css    one block per component
 src/ui/components.js     Toolbox.ui: h, button, copyButton, segmented, checkbox, slider, textarea, panel, textIO, ...
 src/tools/<id>/<id>.js   one folder per tool
 tests/                   node:test, loads the same files the browser loads
-scripts/                 check.js (syntax), build.js (copy to dist/)
+scripts/                 check.js (syntax), build.js (copy to dist/), release.js (version + notes)
+.github/                 CI, Dependabot, promote and release workflows, CODEOWNERS
 ```
 
 ## Adding a tool
@@ -58,6 +59,18 @@ Text in, text out? Use `ui.textIO(container, { transform })`. That gives input, 
 - Handle bad input with a clear message in the output, never a thrown error in the UI.
 - Accessible by default: real buttons and labels, focus styles from tokens, keyboard works.
 - Reuse before you add. No speculative options or abstractions.
+
+## Delivery flow (automatic, phone friendly)
+
+Jannik asks for a feature from the phone; the agent takes it all the way:
+
+1. Branch from `dev`, implement, add tests, run `npm run verify`.
+2. Open a PR against `dev` with a conventional commit title and the label `automerge`.
+3. CI runs. Green: the PR squash merges into dev by itself (dev deploys to toolbox-dev.jannikjordan.de). Red: fix it on the same branch; do not ask Jannik to look until it is green or you are stuck.
+4. `promote.yml` opens or updates the PR `dev -> main`. Jannik approves it on the phone.
+5. Approval runs the tests again; green merges to main, tags `YYYY.MM.V` and publishes the release with the zip. Red comments on the PR.
+
+Leave out the `automerge` label when Jannik should review the change on dev first.
 
 ## Before you open a PR
 

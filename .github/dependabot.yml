@@ -1,0 +1,41 @@
+# Dependabot opens PRs against the default branch, which must be dev.
+# CI merges them into dev on green (ci.yml, job dependabot-merge), then promote.yml opens dev -> main.
+#
+# Security updates are not scheduled: Dependabot opens them as soon as an advisory appears
+# (needs "Dependabot security updates" enabled in the repo settings). They are grouped into one PR.
+# Version updates run once a week: one PR with all bumps (patch, minor and major together).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      all-updates:
+        applies-to: version-updates
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+      all-updates:
+        applies-to: version-updates
+        patterns: ['*']

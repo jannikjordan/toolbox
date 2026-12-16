@@ -1,25 +1,147 @@
 name: Release
 
-# Push a tag like v0.2.0 to publish toolbox-v0.2.0.zip on the GitHub release.
+# 1. Jannik approves the dev -> main PR: run the test suite and build on the approved commit.
+#    Green: wait for ci-ok, merge. Red: comment on the PR, Jannik steps in.
+# 2. On every new main commit: tag YYYY.MM.V, write notes from commits, publish the offline zip.
+# The merge runs here (not via auto-merge) because a merge made with GITHUB_TOKEN would not
+# start a push workflow on main. A manual merge on GitHub triggers the push path instead.
 on:
+  pull_request_review:
+    types: [submitted]
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  verify:
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: 22
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
       - run: npm run verify
-      - name: Zip
-        run: cd dist && zip -r "../toolbox-${GITHUB_REF_NAME}.zip" .
-      - name: Publish release
+        env:
+          REQUIRE_BROWSER: '1'
+
+  merge:
+    needs: verify
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    steps:
+      - name: Wait for ci-ok on the approved commit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "toolbox-${GITHUB_REF_NAME}.zip" --generate-notes
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for i in $(seq 1 60); do
+            runs=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=ci-ok&per_page=100" \
+              --jq '[.check_runs[]] | sort_by(.started_at)')
+            pending=$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')
+            last=$(echo "$runs" | jq -r 'last | .conclusion // empty')
+            if [ "$pending" = 0 ] && [ -n "$last" ]; then
+              [ "$last" = success ] && { echo "ci-ok is green."; exit 0; }
+              echo "::error::ci-ok concluded $last. Fix dev, then approve again."; exit 1
+            fi
+            echo "Waiting for ci-ok ($i/60)..."; sleep 30
+          done
+          echo "::error::ci-ok did not finish in 30 minutes."; exit 1
+      - name: Merge dev into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh pr merge "${{ github.event.pull_request.number }}"
+          --repo "${{ github.repository }}" --merge
+          --match-head-commit "${{ github.event.pull_request.head.sha }}"
+
+  report-failure:
+    needs: [verify, merge]
+    if: ${{ failure() && github.event_name == 'pull_request_review' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Tell Jannik on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}"
+          --body "Release stopped: tests or ci-ok failed after approval, nothing was merged. Log: $RUN_URL. Fix on dev; the new commit dismisses the approval, approve again to retry."
+
+  release:
+    needs: merge
+    if: ${{ !cancelled() && (needs.merge.result == 'success' || github.event_name != 'pull_request_review') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Pick version
+        id: version
+        run: |
+          if git tag --points-at HEAD | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]+$'; then
+            echo "main is already released, nothing to do."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "last=$(node scripts/release.js last-tag)" >> "$GITHUB_OUTPUT"
+          echo "next=$(node scripts/release.js next-version)" >> "$GITHUB_OUTPUT"
+      - name: Test
+        if: steps.version.outputs.skip != 'true'
+        run: npm run check && npm test
+        env:
+          REQUIRE_BROWSER: '1'
+      - name: Build, zip, notes
+        if: steps.version.outputs.skip != 'true'
+        env:
+          TOOLBOX_VERSION: ${{ steps.version.outputs.next }}
+          NEW_TAG: ${{ steps.version.outputs.next }}
+          LAST: ${{ steps.version.outputs.last }}
+        run: |
+          node scripts/build.js
+          (cd dist && zip -qr "../toolbox-$NEW_TAG.zip" .)
+          node scripts/release.js notes "$LAST" HEAD > notes.md
+          cat notes.md
+      - name: Publish release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.next }}
+        run: >-
+          gh release create "$TAG" "toolbox-$TAG.zip"
+          --repo "${{ github.repository }}"
+          --target "$(git rev-parse HEAD)"
+          --title "Toolbox $TAG"
+          --notes-file notes.md
