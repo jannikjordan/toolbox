@@ -634,3 +634,14 @@ a.btn { text-decoration: none; }
 /* QR: the exact text that goes into the code */
 .qr-payload { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-muted); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 .qr-payload:empty { display: none; }
+
+/* Mail header analyzer */
+.section-title { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--color-text-2); }
+.mail-badges { gap: var(--space-2); }
+.mail-warnings li { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warn-bg); color: var(--color-warn-text); font-size: var(--text-sm); }
+.mail-warnings .icon { flex: none; margin-top: 2px; }
+.hop-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.hop { display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border-soft); }
+.hop:last-child { border-bottom: 0; }
+.hop__num { display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--color-surface-2); font-size: var(--text-xs); font-weight: 600; }
+.hop__main { min-width: 0; overflow-wrap: anywhere; }
