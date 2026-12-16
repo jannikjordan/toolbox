@@ -150,7 +150,7 @@
     id: 'cron',
     name: 'Cron explainer',
     title: 'Cron explainer and planner',
-    category: 'code',
+    category: 'it',
     icon: 'calendar',
     description: 'What a cron expression means in plain words, when it runs next, and a builder for new ones.',
     keywords: ['cron', 'crontab', 'schedule', 'job', 'timer', 'next run', 'quartz', 'planner', 'zeitplan', 'aufgabenplanung'],

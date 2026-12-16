@@ -45,11 +45,11 @@
 
   global.Toolbox.register({
     id: 'case',
-    name: 'Case converter',
+    name: 'Change text case',
     category: 'text',
     icon: 'case-sensitive',
     description: 'Convert text to UPPER, lower, Title, camelCase, snake_case and more.',
-    keywords: ['upper', 'lower', 'uppercase', 'lowercase', 'camel', 'snake', 'kebab', 'capital letters', 'small letters', 'großbuchstaben', 'kleinbuchstaben', 'schreibweise'],
+    keywords: ['case converter', 'upper', 'lower', 'uppercase', 'lowercase', 'camel', 'snake', 'kebab', 'capital letters', 'small letters', 'großbuchstaben', 'kleinbuchstaben', 'schreibweise'],
     logic: { convert: convert, words: words },
     render: function (container, ui) {
       var mode = global.Toolbox.storage ? global.Toolbox.storage.read('case.mode', 'upper') : 'upper';
