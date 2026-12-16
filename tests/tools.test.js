@@ -136,7 +136,7 @@ test('line tools', () => {
 });
 
 test('compare lists', () => {
-  const { compareLists } = logic('list-compare');
+  const { compareLists } = logic('compare');
   const r = compareLists('252\n264\n266\n264', ' 266\n268\n252');
   assert.deepEqual(r, { onlyA: ['264'], onlyB: ['268'], both: ['252', '266'] });
   assert.deepEqual(compareLists('Kiel', 'kiel', { ignoreCase: true }).both, ['Kiel']);

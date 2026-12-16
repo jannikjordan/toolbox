@@ -5,7 +5,7 @@ const path = require('node:path');
 const { Toolbox, root } = require('./load');
 
 globalThis.Diff = require(path.join(root, 'src/vendor/diff/diff.min.js'));
-const td = Toolbox.get('text-diff').logic;
+const td = Toolbox.get('compare').logic;
 
 test('diff: pairs removed and added lines as changes with word parts', () => {
   const rows = td.compare('a\nhello big world\nc\n', 'a\nhello small world\nc\nd');

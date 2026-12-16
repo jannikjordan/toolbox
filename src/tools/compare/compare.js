@@ -1,6 +1,7 @@
 /*
- * Text diff: compare two texts line by line (jsdiff), mark changed words inside changed lines,
- * show side by side or unified, and copy a unified patch.
+ * Compare two texts or two lists.
+ * Texts: line by line (jsdiff) with changed words marked, side by side or unified, and a unified patch.
+ * Lists: what is only in A, only in B, and in both; order of first appearance is kept.
  */
 (function (global) {
   'use strict';
@@ -179,16 +180,37 @@
     return lib().createTwoFilesPatch('original', 'changed', String(oldText), String(newText), '', '', { context: CONTEXT });
   }
 
-  global.Toolbox.register({
-    id: 'text-diff',
-    name: 'Compare two texts',
-    title: 'Compare two texts',
-    category: 'compare',
-    icon: 'git-compare',
-    description: 'Compare two texts: changed lines and words, side by side or unified, plus a patch to copy.',
-    keywords: ['text diff', 'diff', 'compare', 'difference', 'changes', 'patch', 'merge', 'text', 'versions', 'vergleichen', 'unterschied', 'änderungen'],
-    logic: { compare: compare, stats: stats, onlyChanges: onlyChanges, patch: patch, splitLines: splitLines },
-    render: function (container, ui) {
+  function toList(text, o) {
+    var seen = {};
+    var out = [];
+    text.split(/\r\n|\r|\n/).forEach(function (line) {
+      var value = o.trim ? line.trim() : line;
+      if (value === '') return;
+      var key = o.ignoreCase ? value.toLowerCase() : value;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ key: key, value: value });
+    });
+    return out;
+  }
+
+  function compareLists(a, b, opts) {
+    var o = { trim: !(opts && opts.trim === false), ignoreCase: !!(opts && opts.ignoreCase) };
+    var listA = toList(a, o);
+    var listB = toList(b, o);
+    var inA = {};
+    var inB = {};
+    listA.forEach(function (e) { inA[e.key] = true; });
+    listB.forEach(function (e) { inB[e.key] = true; });
+    var values = function (list) { return list.map(function (e) { return e.value; }); };
+    return {
+      onlyA: values(listA.filter(function (e) { return !inB[e.key]; })),
+      onlyB: values(listB.filter(function (e) { return !inA[e.key]; })),
+      both: values(listA.filter(function (e) { return inB[e.key]; }))
+    };
+  }
+
+  function renderTexts(container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
       var opts = store.read('text-diff.options', { view: 'split', ignoreWhitespace: false, ignoreCase: false, onlyChanges: false });
@@ -296,6 +318,86 @@
       container.appendChild(resultPanel.el);
       run();
       return function () { clearTimeout(timer); };
+  }
+
+  function renderLists(container, ui) {
+      var store = global.Toolbox.storage;
+      var opts = store.read('list-compare.opts', { trim: true, ignoreCase: false });
+      var inputA = ui.textarea({ id: 'list-a', placeholder: 'List A, one item per line', noWrap: true, onInput: update });
+      var inputB = ui.textarea({ id: 'list-b', placeholder: 'List B, one item per line', noWrap: true, onInput: update });
+      var example = ui.exampleButton(function () {
+        inputA.value = 'anna@example.com\nben@example.com\nclara@example.com\ndavid@example.com';
+        inputB.value = 'ben@example.com\ndavid@example.com\nemma@example.com';
+        update();
+      });
+      var panelA = ui.panel({ title: 'List A', labelFor: 'list-a', fill: true, body: inputA, actions: example });
+      var panelB = ui.panel({ title: 'List B', labelFor: 'list-b', fill: true, body: inputB });
+      var outputs = [
+        { key: 'onlyA', title: 'Only in A' }, { key: 'onlyB', title: 'Only in B' }, { key: 'both', title: 'In both' }
+      ].map(function (spec) {
+        var area = ui.textarea({ readonly: true, noWrap: true, small: true, ariaLabel: spec.title });
+        var panel = ui.panel({ title: spec.title, fill: true, body: area, actions: ui.copyButton(function () { return area.value; }) });
+        return { key: spec.key, area: area, panel: panel };
+      });
+
+      function update() {
+        var result = compareLists(inputA.value, inputB.value, opts);
+        example.hidden = !!(inputA.value || inputB.value);
+        outputs.forEach(function (out) {
+          out.area.value = result[out.key].join('\n');
+          var n = result[out.key].length;
+          out.panel.setMeta(n + (n === 1 ? ' item' : ' items'));
+        });
+      }
+      function check(key, label) {
+        return ui.checkbox({ label: label, checked: opts[key], onChange: function (value) {
+          opts[key] = value;
+          store.write('list-compare.opts', opts);
+          update();
+        } }).el;
+      }
+
+      container.appendChild(ui.stack([
+        ui.toolbar([check('trim', 'Trim spaces'), check('ignoreCase', 'Ignore case')]),
+        ui.grid([panelA.el, panelB.el]),
+        ui.grid(outputs.map(function (out) { return out.panel.el; }))
+      ]));
+      update();
+      inputA.focus();
+  }
+
+  global.Toolbox.register({
+    id: 'compare',
+    name: 'Compare texts or lists',
+    title: 'Compare two texts or lists',
+    category: 'text',
+    icon: 'git-compare',
+    description: 'Compare two texts (changed lines and words, plus a patch) or two lists (only in A, only in B, in both).',
+    keywords: ['compare', 'diff', 'text diff', 'compare lists', 'difference', 'changes', 'patch', 'merge', 'text', 'versions', 'lists', 'missing', 'intersection', 'except', 'lines', 'ids', 'vergleichen', 'listen', 'unterschied', 'änderungen'],
+    logic: { compare: compare, stats: stats, onlyChanges: onlyChanges, patch: patch, splitLines: splitLines, compareLists: compareLists },
+    render: function (container, ui) {
+      var store = global.Toolbox.storage;
+      var kind = store.read('compare.kind', 'texts');
+      var body = ui.h('div', { class: 'page-body' });
+      var cleanup = null;
+
+      function show() {
+        if (cleanup) cleanup();
+        body.textContent = '';
+        var result = (kind === 'lists' ? renderLists : renderTexts)(body, ui);
+        cleanup = typeof result === 'function' ? result : null;
+      }
+
+      var picker = ui.segmented({
+        label: 'Compare',
+        options: [{ value: 'texts', label: 'Two texts' }, { value: 'lists', label: 'Two lists' }],
+        value: kind,
+        onChange: function (value) { kind = value; store.write('compare.kind', value); show(); }
+      });
+      container.appendChild(ui.toolbar([picker.el]));
+      container.appendChild(body);
+      show();
+      return function () { if (cleanup) cleanup(); };
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
