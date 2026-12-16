@@ -417,6 +417,11 @@
     return h('span', { class: 'badge' + (tone ? ' badge--' + tone : '') }, text);
   }
 
+  /* "Try an example" for an empty tool; the tool fills in sample input and hides it once there is text. */
+  function exampleBtn(onClick) {
+    return button({ label: 'Try an example', icon: 'sparkles', variant: 'ghost', size: 'sm', onClick: onClick });
+  }
+
   /*
    * Standard "text in, text out" layout used by most text tools.
    * transform(text) returns { ok: true, value } or { ok: false, error }. noWrap: true for code (no soft wrap).
@@ -428,13 +433,10 @@
     var inputId = nextId('in');
     var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, noWrap: opts.noWrap, onInput: update });
     var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap, placeholder: opts.outputPlaceholder || 'The result appears here' });
-    var exampleButton = opts.example ? button({
-      label: 'Try an example', icon: 'sparkles', variant: 'ghost', size: 'sm',
-      onClick: function () {
-        input.value = typeof opts.example === 'function' ? opts.example() : opts.example;
-        update();
-        input.focus();
-      }
+    var exampleButton = opts.example ? exampleBtn(function () {
+      input.value = typeof opts.example === 'function' ? opts.example() : opts.example;
+      update();
+      input.focus();
     }) : null;
     var inPanel = panel({
       title: opts.inputLabel || 'Input', labelFor: inputId, fill: true, body: input,
@@ -465,6 +467,6 @@
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
     download: download, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
-    grid: grid, stack: stack, badge: badge, textIO: textIO
+    grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

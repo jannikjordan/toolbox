@@ -112,7 +112,13 @@
       });
       var empty = ui.emptyState({
         text: 'No table yet. Paste CSV on the left, or start an empty table and add rows and columns.',
-        actions: ui.button({ label: 'Start a table', icon: 'table-2', variant: 'primary', size: 'sm', onClick: startTable })
+        actions: [
+          ui.button({ label: 'Start a table', icon: 'table-2', variant: 'primary', size: 'sm', onClick: startTable }),
+          ui.exampleButton(function () {
+            source.value = 'name;city;start date;team\nAnna Berg;Kiel;2024-03-01;Support\nBen Hoff;Hamburg;2023-11-15;Sales\nClara Lind;Berlin;2025-01-20;Support';
+            readSource();
+          })
+        ]
       });
 
       function savePrefs() { store.write('csv-edit.prefs', prefs); }

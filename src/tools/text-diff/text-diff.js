@@ -201,6 +201,12 @@
         actions: ui.copyButton(function () { return patch(left.value, right.value); }, { label: 'Copy patch', variant: 'ghost' })
       });
 
+      var example = ui.exampleButton(function () {
+        left.value = 'Dear team,\nthe meeting is on Monday at 10:00.\nPlease bring your laptop.\nThanks, Anna';
+        right.value = 'Dear team,\nthe meeting moved to Tuesday at 10:00.\nPlease bring your laptop and charger.\nSee you there.\nThanks, Anna';
+        run();
+      });
+
       function schedule() {
         clearTimeout(timer);
         timer = setTimeout(run, 150);
@@ -250,6 +256,7 @@
       function run() {
         var rows = compare(left.value, right.value, opts);
         var s = stats(rows);
+        example.hidden = !!(left.value || right.value);
         if (!left.value && !right.value) {
           output.textContent = '';
           output.appendChild(h('p', { class: 'muted diff__empty' }, 'Paste two texts above to compare them.'));
@@ -274,9 +281,9 @@
       container.appendChild(h('div', { class: 'grid-2' }, [
         ui.panel({
           title: 'Original', fill: true, body: left,
-          actions: ui.button({ label: 'Swap', icon: 'arrow-left-right', variant: 'ghost', size: 'sm', onClick: function () {
+          actions: [example, ui.button({ label: 'Swap', icon: 'arrow-left-right', variant: 'ghost', size: 'sm', onClick: function () {
             var tmp = left.value; left.value = right.value; right.value = tmp; run();
-          } })
+          } })]
         }).el,
         ui.panel({ title: 'Changed', fill: true, body: right }).el
       ]));
