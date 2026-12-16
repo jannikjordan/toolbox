@@ -122,7 +122,7 @@
     icon: 'file-code',
     description: 'Pretty print or minify XML to one line, and see which tag is broken.',
     keywords: ['xml', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'soap', 'svg'],
-    logic: { format: format },
+    logic: { format: format, tokenize: tokenize, check: check },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
       var opts = store.read('xml-format.opts', { minify: false, indent: '2' });
