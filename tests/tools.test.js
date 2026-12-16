@@ -86,7 +86,7 @@ test('line wrapper', () => {
 });
 
 test('json formatter', () => {
-  const { format, findError } = logic('json-format');
+  const { jsonFormat: format, findError } = logic('format');
   assert.equal(format('{"b":1,"a":[1,2]}'), '{\n  "b": 1,\n  "a": [\n    1,\n    2\n  ]\n}');
   assert.equal(format('{"b":1,"a":2}', { sortKeys: true, minify: true }), '{"a":2,"b":1}');
   assert.equal(format('{ "a" : { "z": 1, "y": 2 } }', { sortKeys: true, minify: true }), '{"a":{"y":2,"z":1}}');
@@ -99,8 +99,16 @@ test('json formatter', () => {
   assert.equal(findError('{"ok": [true, null, -1.5e3, "\\u00e4"]}'), null);
 });
 
+test('format detects JSON or XML', () => {
+  const { detect } = logic('format');
+  assert.equal(detect('  <a/>'), 'xml');
+  assert.equal(detect('\uFEFF<?xml version="1.0"?><a/>'), 'xml');
+  assert.equal(detect('{"a":1}'), 'json');
+  assert.equal(detect('[1]'), 'json');
+});
+
 test('xml formatter', () => {
-  const { format } = logic('xml-format');
+  const { xmlFormat: format } = logic('format');
   const xml = '<?xml version="1.0"?><!-- c --><root a = "1"  b="x y"><item id="1">Hello</item><empty/><e></e><note><![CDATA[a<b]]></note></root>';
   assert.equal(format(xml), [
     '<?xml version="1.0"?>', '<!-- c -->', '<root a="1" b="x y">', '  <item id="1">Hello</item>', '  <empty />',
