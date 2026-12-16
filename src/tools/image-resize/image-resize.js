@@ -92,6 +92,7 @@
     name: 'Image resize',
     title: 'Image resize and convert',
     category: 'files',
+    icon: 'image-down',
     description: 'Resize an image and save it as PNG, JPEG or WebP. Drop, pick or paste it; nothing is uploaded.',
     keywords: ['image', 'resize', 'scale', 'convert', 'png', 'jpg', 'jpeg', 'webp', 'compress', 'picture', 'photo', 'screenshot'],
     logic: { parseSide: parseSide, resizeTo: resizeTo, percentOf: percentOf, defaultFormat: defaultFormat, outputName: outputName, formatBytes: formatBytes },

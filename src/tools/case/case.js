@@ -47,6 +47,7 @@
     id: 'case',
     name: 'Case converter',
     category: 'text',
+    icon: 'case-sensitive',
     description: 'Convert text to UPPER, lower, Title, camelCase, snake_case and more.',
     keywords: ['upper', 'lower', 'uppercase', 'lowercase', 'camel', 'snake', 'kebab'],
     logic: { convert: convert, words: words },

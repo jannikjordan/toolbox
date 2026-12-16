@@ -97,7 +97,6 @@ code, pre, textarea { font-family: var(--font-mono); }
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  max-width: 1200px;
   padding: var(--space-8) var(--space-10);
 }
 

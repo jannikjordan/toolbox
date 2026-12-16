@@ -117,6 +117,7 @@
     name: 'CSV to SQL',
     title: 'CSV or Excel to SQL',
     category: 'data',
+    icon: 'database-zap',
     description: 'Paste rows from Excel or a CSV file and get INSERT statements, a VALUES table or UNION ALL selects for SQL Server.',
     keywords: ['csv', 'excel', 'sql', 'insert', 'values', 'import', 'tsql', 'temp table', 'union'],
     logic: { toSql: toSql, columnKind: columnKind },
