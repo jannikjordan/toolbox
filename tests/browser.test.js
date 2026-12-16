@@ -26,9 +26,9 @@ const chrome = findChrome();
 const skip = chrome ? false : 'no Chrome found (set CHROME_BIN)';
 if (!chrome && process.env.REQUIRE_BROWSER) throw new Error('REQUIRE_BROWSER is set but no Chrome was found');
 
-function render(hash) {
+function render(hash, file) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'toolbox-chrome-'));
-  const url = 'file://' + path.join(root, 'index.html') + hash;
+  const url = 'file://' + (file || path.join(root, 'index.html')) + hash;
   try {
     return execFileSync(chrome, [
       '--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
@@ -38,6 +38,21 @@ function render(hash) {
     fs.rmSync(profile, { recursive: true, force: true });
   }
 }
+
+test('a tool that throws shows a message and keeps the sidebar', { skip }, () => {
+  /* A copy of index.html with one extra tool that throws in render, removed again afterwards. */
+  const page = path.join(root, 'index.broken-test.html');
+  const broken = "<script>Toolbox.register({ id: 'broken-test-tool', name: 'Broken', category: 'text', description: 'x', render: function () { throw new Error('boom'); } });</script>\n";
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<script src="src/core/app.js"></script>', broken + '<script src="src/core/app.js"></script>');
+  fs.writeFileSync(page, html);
+  try {
+    const dom = render('#/broken-test-tool', page);
+    assert.ok(dom.includes('This tool failed to start: boom'), 'error message missing');
+    assert.ok(dom.includes('href="#/base64"'), 'sidebar is empty');
+  } finally {
+    fs.rmSync(page, { force: true });
+  }
+});
 
 test('home page lists every tool', { skip }, () => {
   const dom = render('#/');
@@ -49,5 +64,7 @@ for (const tool of Toolbox.list()) {
     const dom = render('#/' + tool.id);
     assert.ok(dom.includes('class="page-body"'), 'page body missing');
     assert.ok(/class="page-body">\s*<[a-z]/.test(dom), 'tool rendered nothing');
+    assert.ok(!dom.includes('This tool failed to start'), 'tool threw while rendering');
+    for (const other of Toolbox.list()) assert.ok(dom.includes('href="#/' + other.id + '"'), 'sidebar misses ' + other.id);
   });
 }
