@@ -40,7 +40,7 @@ jobs:
               --body "Staging (dev) is ready for production.
 
           - CI must be green (check **ci-ok**).
-          - Approve this PR: the Release workflow then merges it, tags YYYY.MM.V and publishes the release with the offline zip.
+          - Approve this PR: the Release workflow then merges it, tags vYYYY.MM.V and publishes the release with the offline zip.
           - Commits added to dev later update this PR automatically."
           else
             echo "PR #$pr already open, it now includes the latest dev."
