@@ -9,11 +9,15 @@
 
   var SAMPLE = '# Notes\n\nWrite **Markdown** on the left, or switch to *Rich text*.\n\n' +
     '- Lists, [links](https://example.com) and `code`\n- [x] Task lists\n\n| Tool | Status |\n| --- | --- |\n| Toolbox | ok |\n\n' +
-    '> Everything stays in this browser.\n\n```sql\nSELECT 1;\n```\n';
-  /* class is dropped by a hook below, except a code block's language-xyz, which turndown needs for the fence. */
-  var CLEAN = { FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'], FORBID_ATTR: ['style', 'id'] };
+    '> [!TIP]\n> Everything stays in this browser.\n\nMath works too: $E = mc^2$, and footnotes as well.[^1]\n\n' +
+    '```sql\nSELECT 1;\n```\n\n[^1]: Like this one.\n';
+  /* class and id are filtered by a hook below: only the few that code fences, callouts, math and footnotes need survive. */
+  var CLEAN = { FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'], FORBID_ATTR: ['style'] };
   var LANG_CLASS = /^language-[\w+#.-]{1,30}$/;
-  var BLOCK_EXIT = 'PRE,BLOCKQUOTE,TABLE,HR';
+  var KEEP_CLASS = /^(markdown-alert(-[a-z]+)?|md-math|footnotes|sr-only|tml-[\w-]+|octicon(-[\w-]+)?|mr-2|mathscr|mathcal)$/;
+  var KEEP_ID = /^footnote-(ref-)?[\w-]{1,40}$/;
+  var BLOCK_EXIT = 'PRE,BLOCKQUOTE,TABLE,HR,SECTION,.markdown-alert,div[data-md-math]';
+  var CALLOUTS = ['note', 'tip', 'important', 'warning', 'caution'];
 
   function need(name, path) {
     if (!global[name]) throw new Error(name + ' (src/vendor/' + path + ') is not loaded');
@@ -25,7 +29,14 @@
     var DOMPurify = need('DOMPurify', 'dompurify');
     if (!hooked) {
       DOMPurify.addHook('uponSanitizeAttribute', function (node, data) {
-        if (data.attrName === 'class') data.keepAttr = node.nodeName === 'CODE' && LANG_CLASS.test(data.attrValue);
+        if (data.attrName === 'class') {
+          var kept = String(data.attrValue).split(/\s+/).filter(function (name) {
+            return node.nodeName === 'CODE' ? LANG_CLASS.test(name) : KEEP_CLASS.test(name);
+          }).join(' ');
+          data.attrValue = kept;
+          data.keepAttr = !!kept;
+        }
+        if (data.attrName === 'id') data.keepAttr = KEEP_ID.test(data.attrValue);
       });
       hooked = true;
     }
@@ -56,9 +67,57 @@
     return clean && LANG_CLASS.test('language-' + clean) ? 'language-' + clean : '';
   }
 
-  /* Markdown to HTML text (not cleaned yet). GitHub flavour: tables, task lists, strikethrough. */
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /* LaTeX to MathML with Temml, wrapped so the editor can keep the source. Bad TeX shows as red source text. */
+  function mathHtml(tex, display) {
+    var body;
+    try {
+      body = global.temml ? global.temml.renderToString(tex, { displayMode: display, throwOnError: false }) : '<code>' + escapeHtml(tex) + '</code>';
+    } catch (err) {
+      body = '<code>' + escapeHtml(tex) + '</code>';
+    }
+    var tag = display ? 'div' : 'span';
+    return '<' + tag + ' class="md-math" data-md-math="' + escapeHtml(tex) + '"' + (display ? ' data-display="true"' : '') + '>' + body + '</' + tag + '>';
+  }
+
+  /*
+   * $inline$ and $$block$$ math, as on GitHub. An opening $ must not be followed by a space and a closing $
+   * not preceded by one or followed by a digit, so "costs $5 and $10" stays text.
+   */
+  var MATH = {
+    extensions: [{
+      name: 'mathBlock', level: 'block',
+      start: function (src) { var i = src.indexOf('$$'); return i < 0 ? undefined : i; },
+      tokenizer: function (src) {
+        var m = /^\$\$([\s\S]+?)\$\$[ \t]*(?:\n+|$)/.exec(src);
+        if (m) return { type: 'mathBlock', raw: m[0], text: m[1].trim() };
+      },
+      renderer: function (token) { return mathHtml(token.text, true) + '\n'; }
+    }, {
+      name: 'mathInline', level: 'inline',
+      start: function (src) { var i = src.indexOf('$'); return i < 0 ? undefined : i; },
+      tokenizer: function (src) {
+        var m = /^\$([^\s$](?:(?:\\\$|[^$\n])*?[^\s$\\])?)\$(?!\d)/.exec(src);
+        if (m) return { type: 'mathInline', raw: m[0], text: m[1] };
+      },
+      renderer: function (token) { return mathHtml(token.text, false); }
+    }]
+  };
+
+  var parser = null;
+  /* Markdown to HTML text (not cleaned yet). GitHub flavour plus footnotes, callouts and math when their files are loaded. */
   function toHtml(markdown) {
-    return need('marked', 'marked').parse(String(markdown), { gfm: true, breaks: false, async: false });
+    if (!parser) {
+      var marked = need('marked', 'marked');
+      parser = new marked.Marked({ gfm: true, breaks: false, async: false });
+      if (global.markedFootnote) parser.use(global.markedFootnote());
+      if (global.markedAlert) parser.use(global.markedAlert());
+      parser.use(MATH);
+    }
+    return parser.parse(String(markdown));
   }
 
   var turndown = null;
@@ -84,6 +143,40 @@
         filter: function (node) { return node.nodeName === 'P' && !node.textContent.replace(/[\s\u200b]/g, '') && !node.querySelector('img, input'); },
         replacement: function () { return ''; }
       });
+      turndown.addRule('math', {
+        filter: function (node) { return node.nodeType === 1 && node.hasAttribute('data-md-math'); },
+        replacement: function (content, node) {
+          var tex = node.getAttribute('data-md-math');
+          return node.hasAttribute('data-display') ? '\n\n$$\n' + tex + '\n$$\n\n' : '$' + tex + '$';
+        }
+      });
+      turndown.addRule('footnoteRef', {
+        filter: function (node) { return node.nodeName === 'SUP' && !!node.querySelector('a[data-footnote-ref]'); },
+        replacement: function (content, node) { return '[^' + footnoteLabel(node.querySelector('a').getAttribute('href')) + ']'; }
+      });
+      turndown.addRule('footnotes', {
+        filter: function (node) { return node.nodeName === 'SECTION' && node.hasAttribute('data-footnotes'); },
+        replacement: function (content, node) {
+          var notes = Array.prototype.map.call(node.querySelectorAll('li'), function (li) {
+            var copy = li.cloneNode(true);
+            Array.prototype.forEach.call(copy.querySelectorAll('a[data-footnote-backref]'), function (a) { a.remove(); });
+            var text = turndown.turndown(copy.innerHTML).replace(/\u200b/g, '').trim();
+            return '[^' + footnoteLabel(li.id) + ']: ' + text.replace(/\n/g, '\n    ');
+          });
+          return notes.length ? '\n\n' + notes.join('\n') + '\n\n' : '';
+        }
+      });
+      /* GitHub callout: > [!NOTE] then the quoted text. The title line is generated, so it is dropped. */
+      turndown.addRule('callout', {
+        filter: function (node) { return node.nodeName === 'DIV' && node.classList.contains('markdown-alert'); },
+        replacement: function (content, node) {
+          var copy = node.cloneNode(true);
+          Array.prototype.forEach.call(copy.querySelectorAll('.markdown-alert-title'), function (t) { t.remove(); });
+          var text = turndown.turndown(copy.innerHTML).replace(/\u200b/g, '').trim();
+          var lines = ['[!' + calloutType(node).toUpperCase() + ']'].concat(text ? text.split('\n') : []);
+          return '\n\n' + lines.map(function (line) { return line ? '> ' + line : '>'; }).join('\n') + '\n\n';
+        }
+      });
       /* Remote images are shown as a note; keep them as Markdown images when converting back. */
       turndown.addRule('remoteImage', {
         filter: function (node) { return node.nodeName === 'SPAN' && node.hasAttribute('data-md-src'); },
@@ -97,6 +190,53 @@
     return markdown ? markdown + '\n' : '';
   }
 
+  /* First heading, else the first line: used for file names and the document title. */
+  function documentTitle(markdown) {
+    var m = /^#{1,6}[ \t]+(.+?)[ \t#]*$/m.exec(markdown) || /^\s*(\S.*)$/m.exec(markdown);
+    return m ? m[1].replace(/\[\^[^\]]*\]/g, '').replace(/[*_`~\[\]]/g, '').trim().slice(0, 80) || 'Notes' : 'Notes';
+  }
+
+  function slug(text) {
+    return String(text).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  }
+
+  /* Styles for the saved .html file, so it reads well on its own without this app. */
+  var EXPORT_CSS = [
+    'body{max-width:760px;margin:40px auto;padding:0 20px;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2328}',
+    'h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.4em 0 .5em}h2{border-bottom:1px solid #d1d9e0;padding-bottom:.2em}',
+    'a{color:#0969da}code{font:.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f2f4f7;padding:.1em .35em;border-radius:4px}',
+    'pre{background:#f2f4f7;padding:12px 16px;border-radius:6px;overflow:auto}pre code{background:none;padding:0}',
+    'blockquote{margin:0 0 1em;padding:0 1em;border-left:3px solid #d1d9e0;color:#59636e}',
+    'table{border-collapse:collapse}th,td{border:1px solid #d1d9e0;padding:4px 12px;text-align:left}th{background:#f6f8fa}',
+    'hr{border:0;border-top:1px solid #d1d9e0;margin:1.5em 0}img{max-width:100%}li>input[type=checkbox]{margin:0 .4em 0 -1.4em}li:has(>input[type=checkbox]){list-style:none}',
+    '.markdown-alert{margin:0 0 1em;padding:.5em 1em;border-left:4px solid #0969da}.markdown-alert>:last-child{margin-bottom:0}',
+    '.markdown-alert-title{display:flex;align-items:center;gap:.5em;font-weight:600;margin:0 0 .3em}.markdown-alert-title svg{fill:currentColor}',
+    '.markdown-alert-note{border-color:#0969da}.markdown-alert-note .markdown-alert-title{color:#0969da}',
+    '.markdown-alert-tip{border-color:#1a7f37}.markdown-alert-tip .markdown-alert-title{color:#1a7f37}',
+    '.markdown-alert-important{border-color:#8250df}.markdown-alert-important .markdown-alert-title{color:#8250df}',
+    '.markdown-alert-warning{border-color:#9a6700}.markdown-alert-warning .markdown-alert-title{color:#9a6700}',
+    '.markdown-alert-caution{border-color:#cf222e}.markdown-alert-caution .markdown-alert-title{color:#cf222e}',
+    '.footnotes{margin-top:2em;padding-top:.5em;border-top:1px solid #d1d9e0;font-size:.9em}',
+    '.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
+    'math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math}math.tml-display{display:block;margin:1em 0}'
+  ].join('\n');
+
+  /* Standalone HTML file: same cleaned HTML as the preview, with remote images kept as real images. */
+  function htmlDocument(markdown) {
+    var body = purify().sanitize(toHtml(markdown), CLEAN);
+    return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<title>' + escapeHtml(documentTitle(markdown)) + '</title>\n<style>\n' + EXPORT_CSS + '\n</style>\n</head>\n<body>\n<article>\n' + body + '\n</article>\n</body>\n</html>\n';
+  }
+
+  function footnoteLabel(value) {
+    return String(value || '').replace(/^#?footnote-(ref-)?/, '') || '1';
+  }
+
+  function calloutType(node) {
+    var m = /markdown-alert-([a-z]+)/.exec(node.className);
+    return m && CALLOUTS.indexOf(m[1]) >= 0 ? m[1] : 'note';
+  }
+
   function isLocalSrc(src) {
     return /^(data:image\/|blob:)/i.test(src || '');
   }
@@ -105,8 +245,13 @@
   function safeFragment(html) {
     var frag = purify().sanitize(html, Object.assign({ RETURN_DOM_FRAGMENT: true }, CLEAN));
     Array.prototype.forEach.call(frag.querySelectorAll('a[href]'), function (a) {
+      if (a.getAttribute('href').charAt(0) === '#') return; // footnote jumps stay on the page
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener noreferrer');
+    });
+    // Generated parts are edited through the toolbar, not by typing into them.
+    Array.prototype.forEach.call(frag.querySelectorAll('[data-md-math], .markdown-alert-title, a[data-footnote-ref]'), function (node) {
+      (node.nodeName === 'A' ? node.parentNode : node).setAttribute('contenteditable', 'false');
     });
     Array.prototype.forEach.call(frag.querySelectorAll('img'), function (img) {
       if (isLocalSrc(img.getAttribute('src'))) return;
@@ -210,6 +355,10 @@
         wrap.remove();
         lifted = true;
       });
+      // Footnotes stay at the end, below anything added later.
+      var notes = el.querySelector(':scope > section[data-footnotes]');
+      var after = notes && notes.nextElementSibling;
+      if (after && (after.nextElementSibling || !isBlank(after))) { el.appendChild(notes); lifted = true; }
       // Moving nodes drops the selection; put the caret back where it was.
       if (lifted && caret && el.contains(caret[0]) && el.contains(caret[2])) {
         var back = document.createRange();
@@ -284,7 +433,7 @@
       var mod = e.ctrlKey || e.metaKey;
       if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); openLink(); return; }
       var pre = closest(node, 'pre');
-      var quote = closest(node, 'blockquote');
+      var quote = closest(node, 'blockquote, .markdown-alert');
       var cell = closest(node, 'th, td');
       var task = closest(node, 'li');
       if (task && !task.querySelector(':scope > input[type="checkbox"]')) task = null;
@@ -319,7 +468,7 @@
         } else if (quote && onEmptyLastLine(quote)) {
           e.preventDefault();
           dropTrailingEmptyLine(quote);
-          if (!quote.textContent.trim()) quote.replaceWith(emptyParagraph()); else exitAfter(quote);
+          if (!quote.textContent.trim() || !quote.querySelector(':scope > :not(.markdown-alert-title)')) quote.replaceWith(emptyParagraph()); else exitAfter(quote);
           changed();
         } else if (task && isBlank(task)) {
           // Empty task item: leave the list, like Enter on an empty bullet.
@@ -367,6 +516,8 @@
       if (e.target.matches && e.target.matches('li > input[type="checkbox"]')) e.preventDefault();
     });
     el.addEventListener('click', function (e) {
+      var math = e.target.closest && e.target.closest('[data-md-math]');
+      if (math && el.contains(math)) { editMath(math); return; }
       var box = e.target;
       if (!box.matches || !box.matches('li > input[type="checkbox"]')) return;
       e.preventDefault();
@@ -468,6 +619,67 @@
       parts.forEach(function (part) { quote.before(part); });
       quote.remove();
       if (parts[0]) caretTo(parts[0], true);
+      changed();
+    }
+
+    function calloutTitle(type) {
+      return h('p', { class: 'markdown-alert-title', contenteditable: 'false' }, type.charAt(0).toUpperCase() + type.slice(1));
+    }
+
+    /* Callout (GitHub alert): wraps the current block, or turns an existing one back into paragraphs. */
+    function toggleCallout() {
+      restore();
+      var node = nodeAtCaret();
+      var box = closest(node, '.markdown-alert');
+      if (box) {
+        var parts = Array.prototype.filter.call(box.children, function (c) { return !c.classList.contains('markdown-alert-title'); });
+        parts.forEach(function (part) { box.before(part); });
+        box.remove();
+        if (parts[0]) caretTo(parts[0], true);
+        changed();
+        return;
+      }
+      var block = topBlock(node);
+      var fresh = h('div', { class: 'markdown-alert markdown-alert-note' }, calloutTitle('note'));
+      if (block && block.nodeName === 'P') { block.before(fresh); fresh.appendChild(block); caretTo(block, true); }
+      else { var p = emptyParagraph(); fresh.appendChild(p); insertBlock(fresh); caretTo(p, false); }
+      changed();
+    }
+
+    function setCalloutType(type) {
+      restore();
+      var box = closest(nodeAtCaret(), '.markdown-alert');
+      if (!box) return;
+      CALLOUTS.forEach(function (t) { box.classList.remove('markdown-alert-' + t); });
+      box.classList.add('markdown-alert-' + type);
+      var title = box.querySelector('.markdown-alert-title');
+      if (title) title.replaceWith(calloutTitle(type)); else box.insertBefore(calloutTitle(type), box.firstChild);
+      changed();
+    }
+
+    /* Footnote: a numbered mark at the caret plus an entry in the notes list at the end, ready to type in. */
+    function insertFootnote() {
+      restore();
+      var r = range();
+      if (!r) return;
+      var notes = el.querySelector(':scope > section[data-footnotes]');
+      if (!notes) {
+        notes = h('section', { class: 'footnotes', 'data-footnotes': '' }, [h('h2', { class: 'sr-only', contenteditable: 'false' }, 'Footnotes'), h('ol')]);
+      }
+      var used = Array.prototype.map.call(el.querySelectorAll('[id^="footnote-"], a[data-footnote-ref]'), function (n) {
+        return footnoteLabel(n.id || n.getAttribute('href'));
+      });
+      var label = 1;
+      while (used.indexOf(String(label)) >= 0) label += 1;
+      var mark = h('sup', { contenteditable: 'false' }, h('a', { id: 'footnote-ref-' + label, href: '#footnote-' + label, 'data-footnote-ref': '' }, String(label)));
+      r.collapse(false);
+      r.insertNode(mark);
+      if (!notes.parentNode) el.appendChild(notes);
+      var text = h('p', {}, h('br'));
+      notes.querySelector('ol').appendChild(h('li', { id: 'footnote-' + label }, text));
+      tidy();
+      caretTo(text, false);
+      text.scrollIntoView({ block: 'nearest' });
       changed();
     }
 
@@ -587,25 +799,42 @@
     var form = { kind: null };
     var urlInput = h('input', { class: 'input', type: 'url', placeholder: 'https://', 'aria-label': 'Link address', spellcheck: 'false' });
     var altInput = h('input', { class: 'input', type: 'text', placeholder: 'Description (alt text)', 'aria-label': 'Image description' });
+    var mathInput = h('input', { class: 'input', type: 'text', placeholder: 'LaTeX, e.g. \\frac{a}{b}', 'aria-label': 'Math (LaTeX)', spellcheck: 'false' });
+    var mathMode = h('select', { class: 'input select', 'aria-label': 'Math layout' }, [h('option', { value: 'inline' }, 'In the line'), h('option', { value: 'block' }, 'Own line')]);
     var formNote = h('span', { class: 'muted' });
     var removeLink = ui.button({ label: 'Remove link', variant: 'ghost', size: 'sm', onClick: function () { closeForm(); exec('unlink'); } });
     var formRow = h('div', { class: 'toolbar toolbar--tight rich-context', hidden: true }, [
-      urlInput, altInput,
+      urlInput, altInput, mathInput, mathMode,
       ui.button({ label: 'Apply', variant: 'primary', size: 'sm', onClick: applyForm }),
       removeLink,
       ui.button({ label: 'Cancel', variant: 'ghost', size: 'sm', onClick: function () { closeForm(); restore(); } }),
       formNote
     ]);
-    [urlInput, altInput].forEach(function (input) {
+    [urlInput, altInput, mathInput].forEach(function (input) {
       input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); applyForm(); }
         if (e.key === 'Escape') { e.preventDefault(); closeForm(); restore(); }
       });
     });
 
-    function openForm(kind) {
-      remember();
+    function openForm(kind, math) {
+      if (!math) remember();
       form.kind = kind;
+      form.math = math || null;
+      var isMath = kind === 'math';
+      urlInput.hidden = isMath;
+      mathInput.hidden = !isMath;
+      mathMode.hidden = !isMath;
+      if (isMath) {
+        mathInput.value = math ? math.getAttribute('data-md-math') : (saved ? saved.toString() : '');
+        mathMode.value = math && math.hasAttribute('data-display') ? 'block' : 'inline';
+        altInput.hidden = true;
+        removeLink.hidden = true;
+        formNote.textContent = 'LaTeX syntax. In Markdown: $x^2$ in the line, $$ ... $$ on its own line.';
+        formRow.hidden = false;
+        mathInput.focus();
+        return;
+      }
       var link = closest(nodeAtCaret(), 'a');
       urlInput.value = kind === 'link' && link ? link.getAttribute('href') : '';
       urlInput.setAttribute('aria-label', kind === 'link' ? 'Link address' : 'Image address');
@@ -619,7 +848,40 @@
     function openLink() { openForm('link'); }
     function closeForm() { formRow.hidden = true; form.kind = null; }
 
+    function editMath(math) {
+      var r = document.createRange();
+      r.selectNode(math);
+      saved = r;
+      openForm('math', math);
+    }
+
+    function applyMath() {
+      var tex = mathInput.value.trim();
+      if (!tex) { formNote.textContent = 'Type a formula first, for example a^2 + b^2 = c^2.'; mathInput.focus(); return; }
+      var display = mathMode.value === 'block';
+      var node = safeFragment(mathHtml(tex, display)).firstChild;
+      var old = form.math && el.contains(form.math) ? form.math : null;
+      closeForm();
+      if (old && (!display || old.hasAttribute('data-display'))) {
+        old.replaceWith(node);
+      } else if (display) {
+        if (old) { caretTo(topBlock(old), true); saved = range() && range().cloneRange(); old.remove(); }
+        insertBlock(node);
+      } else {
+        restore();
+        if (old) old.remove();
+        var r = range();
+        if (!r) return;
+        r.deleteContents();
+        r.insertNode(node);
+      }
+      var after = document.createTextNode(display ? '' : '\u200b');
+      if (!display) { node.after(after); caretAt(after, after.length); } else if (node.nextElementSibling) caretTo(node.nextElementSibling, false);
+      changed();
+    }
+
     function applyForm() {
+      if (form.kind === 'math') { applyMath(); return; }
       var isImage = form.kind === 'image';
       var url = isImage ? safeImageUrl(urlInput.value) : safeUrl(urlInput.value);
       if (!url) { formNote.textContent = 'Enter a web address (https://...), mailto: or a relative path.'; urlInput.focus(); return; }
@@ -668,9 +930,12 @@
       tool('ol', { label: 'Numbered list', icon: 'list-ordered', toggle: true, run: function () { exec('insertOrderedList'); } }),
       tool('task', { label: 'Task list', icon: 'list-todo', toggle: true, run: toggleTask }),
       tool('quote', { label: 'Quote', icon: 'text-quote', toggle: true, run: toggleQuote }),
+      tool('callout', { label: 'Callout (note, tip, warning)', icon: 'info', toggle: true, run: toggleCallout }),
       tool('pre', { label: 'Code block', icon: 'square-code', toggle: true, run: toggleCodeBlock }),
       tool('table', { label: 'Table', icon: 'table', run: insertTable }),
       tool('hr', { label: 'Horizontal rule', icon: 'separator-horizontal', run: function () { exec('insertHorizontalRule'); } }),
+      tool('math', { label: 'Math formula (LaTeX)', icon: 'sigma', run: function () { openForm('math'); } }),
+      tool('footnote', { label: 'Footnote', icon: 'superscript', run: insertFootnote }),
       sep(),
       tool('clear', { label: 'Clear formatting', icon: 'remove-formatting', run: function () { exec('removeFormat'); exec('unlink'); } })
     ]);
@@ -688,6 +953,15 @@
     });
     var hint = h('span', { class: 'muted' });
     var codeRow = h('div', { class: 'toolbar toolbar--tight rich-context', hidden: true }, [lang, hint]);
+    var calloutSelect = h('select', { class: 'input select', 'aria-label': 'Callout type' }, CALLOUTS.map(function (t) {
+      return h('option', { value: t }, t.charAt(0).toUpperCase() + t.slice(1));
+    }));
+    calloutSelect.addEventListener('mousedown', remember);
+    calloutSelect.addEventListener('focus', remember);
+    calloutSelect.addEventListener('change', function () { setCalloutType(calloutSelect.value); });
+    var calloutRow = h('div', { class: 'toolbar toolbar--tight rich-context', hidden: true }, [
+      calloutSelect, h('span', { class: 'muted' }, 'Enter on an empty line or Ctrl+Enter: leave the callout.')
+    ]);
     var tableRow = h('div', { class: 'toolbar toolbar--tight rich-context', hidden: true }, [
       tool('addRow', { label: 'Add row below', icon: 'between-horizontal-end', run: addRow }),
       tool('addCol', { label: 'Add column right', icon: 'between-vertical-end', run: addColumn }),
@@ -706,6 +980,7 @@
       if (!node) return;
       remember();
       var pre = closest(node, 'pre'), cell = closest(node, 'th, td'), quote = closest(node, 'blockquote');
+      var callout = closest(node, '.markdown-alert');
       var li = closest(node, 'li');
       press('bold', state('bold'));
       press('italic', state('italic'));
@@ -716,6 +991,9 @@
       press('ol', !!li && li.parentNode.nodeName === 'OL');
       press('task', !!li && !!li.querySelector(':scope > input[type="checkbox"]'));
       press('quote', !!quote);
+      press('callout', !!callout);
+      calloutRow.hidden = !callout;
+      if (callout && document.activeElement !== calloutSelect) calloutSelect.value = calloutType(callout);
       press('pre', !!pre);
       var heading = closest(node, 'h1, h2, h3, h4, h5, h6');
       blockSelect.value = heading ? heading.nodeName.toLowerCase() : 'p';
@@ -735,7 +1013,7 @@
 
     return {
       el: el,
-      bars: [bar, formRow, codeRow, tableRow],
+      bars: [bar, formRow, codeRow, calloutRow, tableRow],
       fill: function (fragment) {
         el.textContent = '';
         el.appendChild(fragment);
@@ -744,7 +1022,7 @@
       setHidden: function (hidden) {
         el.hidden = hidden;
         bar.hidden = hidden;
-        if (hidden) { formRow.hidden = true; codeRow.hidden = true; tableRow.hidden = true; }
+        if (hidden) { formRow.hidden = true; codeRow.hidden = true; calloutRow.hidden = true; tableRow.hidden = true; }
       },
       destroy: function () { document.removeEventListener('selectionchange', onSelection); }
     };
@@ -756,9 +1034,9 @@
     title: 'Markdown editor',
     category: 'text',
     icon: 'file-text',
-    description: 'Write Markdown or rich text with a live preview. Copy as Markdown or HTML, open and save .md files.',
-    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'write', 'text', 'schreiben', 'notizen', 'gfm', 'table', 'task list'],
-    logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc, safeUrl: safeUrl, safeImageUrl: safeImageUrl, langClass: langClass },
+    description: 'Write Markdown or rich text with a live preview, footnotes, callouts and math. Save as Markdown, HTML or PDF.',
+    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'write', 'text', 'schreiben', 'notizen', 'gfm', 'table', 'task list', 'footnote', 'callout', 'math', 'latex', 'pdf', 'export'],
+    logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc, safeUrl: safeUrl, safeImageUrl: safeImageUrl, langClass: langClass, documentTitle: documentTitle, slug: slug },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
@@ -793,8 +1071,14 @@
 
       function preview() {
         view.textContent = '';
-        view.appendChild(safeFragment(toHtml(state.text)));
+        var frag = safeFragment(toHtml(state.text));
+        // The rich editor holds the same footnote ids; give the preview its own so its jumps land here.
+        Array.prototype.forEach.call(frag.querySelectorAll('[id^="footnote-"]'), function (n) { n.id = 'preview-' + n.id; });
+        Array.prototype.forEach.call(frag.querySelectorAll('a[href^="#footnote-"]'), function (a) { a.setAttribute('href', '#preview-' + a.getAttribute('href').slice(1)); });
+        view.appendChild(frag);
       }
+
+      function fileBase() { return slug(documentTitle(state.text)) || 'notes'; }
 
       function setMode(mode) {
         state.mode = mode;
@@ -827,7 +1111,13 @@
         ui.copyButton(function () { return purify().sanitize(toHtml(state.text), CLEAN); }, { label: 'Copy HTML', variant: 'secondary' }),
         ui.fileButton({ label: 'Open .md', accept: '.md,.markdown,.txt,text/markdown,text/plain', size: 'sm', onText: loadText }),
         ui.button({ label: 'Save .md', icon: 'download', size: 'sm', onClick: function () {
-          ui.download('notes.md', state.text, 'text/markdown;charset=utf-8');
+          ui.download(fileBase() + '.md', state.text, 'text/markdown;charset=utf-8');
+        } }),
+        ui.button({ label: 'Save .html', icon: 'file-code', size: 'sm', onClick: function () {
+          ui.download(fileBase() + '.html', htmlDocument(state.text), 'text/html;charset=utf-8');
+        } }),
+        ui.button({ label: 'Save PDF', icon: 'printer', size: 'sm', onClick: function () {
+          ui.printNode(view, documentTitle(state.text));
         } }),
         ui.button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { loadText(''); source.focus(); } }),
         h('span', { class: 'toolbar__spacer' }),

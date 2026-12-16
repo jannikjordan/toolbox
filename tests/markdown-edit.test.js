@@ -10,8 +10,10 @@ const { Toolbox, root } = require('./load');
 const sandbox = {};
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(root, 'src/vendor/marked/marked.umd.js'), 'utf8'), sandbox);
-globalThis.marked = sandbox.marked;
+for (const file of ['marked/marked.umd.js', 'marked-footnote/marked-footnote.umd.js', 'marked-alert/marked-alert.umd.js', 'temml/temml.min.js']) {
+  vm.runInContext(fs.readFileSync(path.join(root, 'src/vendor', file), 'utf8'), sandbox);
+}
+Object.assign(globalThis, { marked: sandbox.marked, markedFootnote: sandbox.markedFootnote, markedAlert: sandbox.markedAlert, temml: sandbox.temml });
 const md = Toolbox.get('markdown-edit').logic;
 
 test('markdown: GitHub flavour renders', () => {
@@ -58,4 +60,26 @@ test('markdown: code block language becomes a safe class', () => {
   assert.equal(md.langClass('"><script>'), '');
   assert.equal(md.langClass(''), '');
   assert.match(md.toHtml('```python\nx = 1\n```'), /<code class="language-python">/);
+});
+
+test('markdown: footnotes, callouts and math render', () => {
+  const html = md.toHtml('Text[^a].\n\n> [!WARNING]\n> Careful.\n\n$$\nx^2\n$$\n\n[^a]: The note.\n');
+  assert.match(html, /<sup><a id="footnote-ref-a" href="#footnote-a" data-footnote-ref/);
+  assert.match(html, /<li id="footnote-a">/);
+  assert.match(html, /class="markdown-alert markdown-alert-warning"/);
+  assert.match(html, /<div class="md-math" data-md-math="x\^2" data-display="true"><math/);
+});
+
+test('markdown: inline math needs tight dollars, prices stay text', () => {
+  assert.match(md.toHtml('Area $\\pi r^2$ here'), /<span class="md-math" data-md-math="\\pi r\^2"><math/);
+  assert.doesNotMatch(md.toHtml('It costs $5 and $10 today'), /md-math/);
+  assert.doesNotMatch(md.toHtml('Use $ x $ loosely'), /md-math/);
+  assert.match(md.toHtml('Quote "$a<b$"'), /data-md-math="a&lt;b"/);
+});
+
+test('markdown: file name comes from the first heading', () => {
+  assert.equal(md.documentTitle('intro\n\n## Über *Rezepte*[^1]\n'), 'Über Rezepte');
+  assert.equal(md.documentTitle('plain first line\nmore'), 'plain first line');
+  assert.equal(md.documentTitle(''), 'Notes');
+  assert.equal(md.slug('Über Rezepte!'), 'uber-rezepte');
 });
