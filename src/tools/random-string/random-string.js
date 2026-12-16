@@ -53,7 +53,7 @@
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
-      var opts = store.read('random-string.options', { upper: true, lower: true, digits: true, symbols: false, noLookAlikes: true, length: 24, count: 3 });
+      var opts = store.read('random-string.options', { upper: true, lower: true, digits: true, symbols: false, noLookAlikes: true, length: 24, count: 1 });
 
       var results = h('div', { class: 'stack' });
       var info = h('span', { class: 'muted' });

@@ -56,7 +56,7 @@
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
-      var opts = store.read('passphrase.options', { words: 6, separator: 'dash', capitalize: true, number: true, count: 3 });
+      var opts = store.read('passphrase.options', { words: 6, separator: 'dash', capitalize: true, number: true, count: 1 });
       var results = h('div', { class: 'stack' });
       var info = h('span', { class: 'muted' });
       var badgeSlot = h('span', { class: 'toolbar__spacer' });
