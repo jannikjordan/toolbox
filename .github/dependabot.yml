@@ -1,0 +1,66 @@
+# main is the default branch, so Dependabot reads this file from main.
+#
+# Two entries per ecosystem:
+# - target main: security updates only (Dependabot always opens them against the default branch).
+#   open-pull-requests-limit 0 turns off version updates there. Jannik approves them like a release;
+#   release.yml merges, releases and syncs main back into dev.
+# - target dev: all version bumps in one weekly PR. CI merges it into dev on green,
+#   then promote.yml opens dev -> main.
+#
+# Security updates are not scheduled: Dependabot opens them as soon as an advisory appears
+# (needs "Dependabot security updates" enabled in the repo settings). They are grouped into one PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      all-updates:
+        applies-to: version-updates
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      all-updates:
+        applies-to: version-updates
+        patterns: ['*']

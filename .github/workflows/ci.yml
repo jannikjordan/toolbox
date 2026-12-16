@@ -1,0 +1,100 @@
+name: CI
+
+# Runs on every PR, on pushes to dev and main, and when promote.yml dispatches it.
+# The ci-ok job is the single required check for branch rules.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm run check
+      - run: npm test
+        env:
+          REQUIRE_BROWSER: '1'
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm run build
+      - name: Zip like a release and check its contents
+        run: |
+          (cd dist && zip -qr ../toolbox-ci.zip .)
+          unzip -l toolbox-ci.zip | tee zip.txt
+          for f in index.html VERSION src/core/app.js src/ui/components.js; do
+            grep -q " $f$" zip.txt || { echo "::error::$f missing in zip"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: toolbox-dist
+          path: dist/
+          retention-days: 7
+
+  ci-ok:
+    name: ci-ok
+    needs: [test, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs passed
+        run: |
+          [ "${{ needs.test.result }}" = success ] && [ "${{ needs.build.result }}" = success ] \
+            || { echo "::error::test=${{ needs.test.result }} build=${{ needs.build.result }}"; exit 1; }
+
+  # PRs into dev merge themselves once everything above is green:
+  # Dependabot PRs always, other same-repo PRs when they carry the "automerge" label (agents add it).
+  # main stays protected by Jannik's approval, so dev can move fast.
+  auto-merge:
+    needs: ci-ok
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]') ||
+       contains(github.event.pull_request.labels.*.name, 'automerge'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash merge into dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh pr merge "${{ github.event.pull_request.number }}"
+          --repo "${{ github.repository }}" --squash
+          --match-head-commit "${{ github.event.pull_request.head.sha }}"
+
+  # A merge made with GITHUB_TOKEN starts no new workflows, so open the dev -> main PR from here.
+  promote:
+    needs: auto-merge
+    uses: ./.github/workflows/promote.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: write

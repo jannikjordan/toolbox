@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toolbox</title>
+  <link rel="stylesheet" href="src/ui/tokens.css">
+  <link rel="stylesheet" href="src/ui/base.css">
+  <link rel="stylesheet" href="src/ui/components.css">
+</head>
+<body>
+  <div class="app">
+    <div class="mobile-bar">
+      <a class="brand" href="#/"><span class="brand__mark" aria-hidden="true">{ }</span><span class="brand__name">Toolbox</span></a>
+      <button type="button" class="btn btn--secondary btn--sm" id="nav-toggle" aria-expanded="false" aria-controls="sidebar">Tools</button>
+    </div>
+
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#/"><span class="brand__mark" aria-hidden="true">{ }</span><span class="brand__name">Toolbox</span></a>
+      <label class="search">
+        <svg class="search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input class="search__input" id="tool-search" type="search" placeholder="Search tools" aria-label="Search tools" autocomplete="off">
+        <span class="kbd" aria-hidden="true">/</span>
+      </label>
+      <nav class="nav" id="app-nav" aria-label="Tools"></nav>
+      <div class="sidebar__footer">
+        <span class="sidebar__links">
+          <span>Runs offline</span>
+          <a href="https://github.com/jannikjordan/toolbox" target="_blank" rel="noopener">Source on GitHub</a>
+          <a href="https://github.com/jannikjordan" target="_blank" rel="noopener">by @jannikjordan</a>
+        </span>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <main class="content" id="app-main" tabindex="-1"></main>
+  </div>
+
+  <!-- Core and UI first, then tools (one line per tool), app.js last. Order matters. -->
+  <script src="src/core/registry.js"></script>
+  <script src="src/core/storage.js"></script>
+  <script src="src/ui/components.js"></script>
+
+  <script src="src/tools/case/case.js"></script>
+  <script src="src/tools/base64/base64.js"></script>
+  <script src="src/tools/url/url.js"></script>
+  <script src="src/tools/md-tree/md-tree.js"></script>
+  <script src="src/tools/random-string/random-string.js"></script>
+
+  <script src="src/core/app.js"></script>
+</body>
+</html>
