@@ -63,6 +63,7 @@
       return {
         id: cat.id,
         name: cat.name,
+        icon: cat.icon,
         tools: tools.filter(function (tool) { return tool.category === cat.id; })
       };
     }).filter(function (group) { return group.tools.length > 0; });

@@ -45,7 +45,7 @@ scripts/                 check.js (syntax), build.js (copy to dist/), release.js
 
 1. Create `src/tools/<id>/<id>.js` (id is kebab-case). Copy the shape of an existing tool, for example `base64`.
 2. Keep pure logic in plain functions and expose them as `logic`. Put DOM code only in `render(container, ui)`.
-3. Call `Toolbox.register({ id, name, category, description, keywords, logic, render })`. `category` is an id from `src/core/categories.js`; add a new category there, never a display name in the tool. `render` may return a cleanup function.
+3. Call `Toolbox.register({ id, name, category, icon, description, keywords, logic, render })`. `category` is an id from `src/core/categories.js`; add a new category there, never a display name in the tool. `icon` is a Lucide name from `src/vendor/lucide/icons.js` (browse lucide.dev/icons; add a missing one from the same version, no emojis). `render` may return a cleanup function.
 4. Add one `<script>` line in `index.html` in the tools block and the tool name to the `**Tools:**` line in README.md. Tests fail if you forget either.
 5. Add tests for `logic` in `tests/tools.test.js` (or a new `tests/<id>.test.js`).
 6. Run `npm run verify` and open `index.html` from disk to check it.

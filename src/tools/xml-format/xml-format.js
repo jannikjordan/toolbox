@@ -119,6 +119,7 @@
     name: 'XML formatter',
     title: 'Format and validate XML',
     category: 'code',
+    icon: 'file-code',
     description: 'Pretty print or minify XML to one line, and see which tag is broken.',
     keywords: ['xml', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'soap', 'svg'],
     logic: { format: format, tokenize: tokenize, check: check },

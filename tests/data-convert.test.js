@@ -46,7 +46,7 @@ test('data-convert: YAML keeps types, indent option', () => {
 });
 
 test('data-convert: clear errors', () => {
-  assert.throws(() => dc.parse('json', '{"a": 1,}'), /line 1/);
+  assert.throws(() => dc.parse('json', '{"a": 1,}'), /Trailing comma before "}" \(line 1, column 9\)/);
   assert.throws(() => dc.parse('yaml', 'a: ['), /flow collection/);
   assert.throws(() => dc.parse('xml', '<a><b></a>'), /Expected <\/b>/);
   assert.throws(() => dc.parse('xml', '<a/><b/>'), /one root/);

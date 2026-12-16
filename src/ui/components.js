@@ -40,13 +40,38 @@
     }
   }
 
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /*
+   * Lucide icon as an inline <svg> (src/vendor/lucide/icons.js). Built with createElementNS, not
+   * innerHTML, and decorative (aria-hidden): the text next to it carries the meaning.
+   * An unknown name falls back to "wrench" so a typo never breaks a page.
+   */
+  function icon(name, extraClass) {
+    var set = global.LucideIcons || {};
+    var nodes = set[name] || set.wrench || [];
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    var attrs = {
+      class: 'icon' + (extraClass ? ' ' + extraClass : ''), viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false'
+    };
+    Object.keys(attrs).forEach(function (key) { svg.setAttribute(key, attrs[key]); });
+    nodes.forEach(function (node) {
+      var child = document.createElementNS(SVG_NS, node[0]);
+      Object.keys(node[1]).forEach(function (key) { child.setAttribute(key, node[1][key]); });
+      svg.appendChild(child);
+    });
+    return svg;
+  }
+
+  /* opts.icon puts a Lucide icon in front of the label. */
   function button(opts) {
     return h('button', {
       type: 'button',
       class: 'btn btn--' + (opts.variant || 'secondary') + (opts.size ? ' btn--' + opts.size : ''),
       onClick: opts.onClick,
       'aria-label': opts.ariaLabel || null
-    }, opts.label);
+    }, [opts.icon ? icon(opts.icon) : null, opts.label]);
   }
 
   /* Copies the result of getText() and flashes "Copied". */
@@ -232,23 +257,44 @@
 
   /*
    * Editable table. rows is an array of arrays of strings and is changed in place.
-   * opts: header (first row is a header), maxRows (render limit), onChange(), onSort(col), onDeleteRow(r), onDeleteCol(c).
+   * opts: header (first row is a header), maxRows (render limit), flush (no own border, for use inside a panel),
+   * onChange(), onSort(col), onDeleteRow(r), onDeleteCol(c), onAddRow() (optional: Enter on the last row adds one).
    */
   function editGrid(opts) {
-    var wrap = h('div', { class: 'grid-table-wrap' });
+    var wrap = h('div', { class: 'grid-table-wrap' + (opts.flush ? ' grid-table-wrap--flush' : '') });
 
     function cellInput(r, c, value, label) {
       return h('input', {
         type: 'text', class: 'grid-table__input', value: value, spellcheck: 'false', 'aria-label': label,
+        'data-row': String(r), 'data-col': String(c),
         onInput: function (e) {
           opts.rows[r][c] = e.target.value;
           if (opts.onChange) opts.onChange();
+        },
+        onKeydown: function (e) {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault();
+          moveDown(r, c);
         }
       });
     }
 
-    function iconButton(label, text, onClick) {
-      return h('button', { type: 'button', class: 'grid-table__btn', 'aria-label': label, title: label, onClick: onClick }, text);
+    /* Enter goes to the same column one row down, like a spreadsheet; on the last row it adds one (if onAddRow is set). */
+    function moveDown(r, c) {
+      if (r + 1 >= opts.rows.length) {
+        if (!opts.onAddRow) return;
+        opts.onAddRow();
+      }
+      focusCell(r + 1, c);
+    }
+
+    function focusCell(r, c) {
+      var input = wrap.querySelector('[data-row="' + r + '"][data-col="' + c + '"]');
+      if (input) input.focus();
+    }
+
+    function iconButton(label, name, onClick) {
+      return h('button', { type: 'button', class: 'grid-table__btn', 'aria-label': label, title: label, onClick: onClick }, icon(name));
     }
 
     function render() {
@@ -259,8 +305,8 @@
       var controls = h('tr', { class: 'grid-table__controls' }, [h('th', { class: 'grid-table__corner' })].concat(
         range(cols).map(function (c) {
           return h('th', {}, [
-            iconButton('Sort by column ' + (c + 1), '\u21C5', function () { opts.onSort(c); }),
-            iconButton('Delete column ' + (c + 1), '\u00D7', function () { opts.onDeleteCol(c); })
+            iconButton('Sort by column ' + (c + 1), 'arrow-up-down', function () { opts.onSort(c); }),
+            iconButton('Delete column ' + (c + 1), 'x', function () { opts.onDeleteCol(c); })
           ]);
         })
       ));
@@ -270,7 +316,7 @@
         body.push(h('tr', { class: isHeader ? 'grid-table__head' : null }, [
           h('th', { class: 'grid-table__rownum' }, [
             isHeader ? h('span', { class: 'muted' }, 'Head') : h('span', {}, String(r - start + 1)),
-            iconButton('Delete row ' + (r + 1), '\u00D7', (function (row) { return function () { opts.onDeleteRow(row); }; })(r))
+            iconButton('Delete row ' + (r + 1), 'x', (function (row) { return function () { opts.onDeleteRow(row); }; })(r))
           ])
         ].concat(range(cols).map(function (c) {
           return h('td', {}, cellInput(r, c, rows[r][c] === undefined ? '' : rows[r][c], 'Row ' + (r + 1) + ', column ' + (c + 1)));
@@ -287,7 +333,12 @@
     }
 
     render();
-    return { el: wrap, render: render };
+    return { el: wrap, render: render, focusCell: focusCell };
+  }
+
+  /* Placeholder for an area with nothing in it yet: a short hint and optional actions. Returns the element. */
+  function emptyState(opts) {
+    return h('div', { class: 'empty-state' }, [h('p', { class: 'empty-state__text' }, opts.text), opts.actions || null]);
   }
 
   /* Label and value pairs, each value with its own Copy button. rows: [{ label, value }]. */
@@ -378,9 +429,9 @@
   }
 
   global.Toolbox.ui = {
-    h: h, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
+    h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, dropZone: dropZone, editGrid: editGrid, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, dropZone: dropZone, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, textIO: textIO
   };
 })(window);

@@ -147,17 +147,11 @@
     return lines.join('\n') + '\n';
   }
 
+  /* JSON.parse messages differ per browser; the JSON formatter scanner gives line and column everywhere. */
   function jsonError(text, err) {
     var json = global.Toolbox.get('json-format');
-    if (json) {
-      try { json.logic.findError(text); } catch (e) {
-        if (typeof e.at === 'number') {
-          var before = text.slice(0, e.at).split('\n');
-          return e.message + ' (line ' + before.length + ', column ' + (before[before.length - 1].length + 1) + ')';
-        }
-      }
-    }
-    return err.message;
+    var found = json ? json.logic.findError(text) : null;
+    return found ? found.message + ' (line ' + found.line + ', column ' + found.column + ')' : err.message;
   }
 
   /* Parse text in one format to a plain value. Throws an Error with a readable message. */
@@ -195,6 +189,7 @@
     name: 'JSON / YAML / XML',
     title: 'JSON, YAML and XML converter',
     category: 'data',
+    icon: 'arrow-left-right',
     description: 'Paste JSON, YAML or XML into any box; the other two update as you type.',
     keywords: ['json', 'yaml', 'yml', 'xml', 'convert', 'converter', 'transform', 'config'],
     logic: { parse: parse, stringify: stringify, convert: convert, xmlToValue: xmlToValue, valueToXml: valueToXml, xmlName: xmlName },

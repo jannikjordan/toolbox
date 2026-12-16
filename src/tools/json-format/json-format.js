@@ -117,6 +117,7 @@
     name: 'JSON formatter',
     title: 'Format and validate JSON',
     category: 'code',
+    icon: 'braces',
     description: 'Pretty print or minify JSON to one line, sort keys, and see exactly where it is broken.',
     keywords: ['json', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'lint', 'sort'],
     logic: { format: format, findError: findError },

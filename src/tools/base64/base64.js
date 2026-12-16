@@ -26,6 +26,7 @@
     name: 'Base64',
     title: 'Base64 encode and decode',
     category: 'encoding',
+    icon: 'binary',
     description: 'Encode text to Base64 or decode it back. UTF-8 safe.',
     keywords: ['encode', 'decode', 'b64'],
     logic: { encode: encode, decode: decode },
