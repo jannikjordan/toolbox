@@ -472,7 +472,7 @@
     title: 'Format SQL',
     category: 'it',
     icon: 'database',
-    description: 'Format T-SQL in your own style, compact, all left, the common standard, or squeeze it into one line.',
+    description: 'Make SQL queries readable in the style you like.',
     keywords: ['sql', 'tsql', 't-sql', 'mssql', 'query', 'beautify', 'pretty', 'minify', 'one line', 'format', 'formatieren'],
     logic: { format: format, tokenize: tokenize, styles: STYLES },
     render: function (container, ui) {

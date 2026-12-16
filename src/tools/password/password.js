@@ -205,7 +205,7 @@
     title: 'Password and passphrase generator',
     category: 'generators',
     icon: 'key-round',
-    description: 'Strong passwords, tokens and IDs from random characters, or easy to type passphrases from random words.',
+    description: 'Create strong passwords or easy to type passphrases.',
     keywords: ['password', 'passphrase', 'password generator', 'random string', 'token', 'diceware', 'eff', 'words', 'generator', 'random', 'passwort', 'kennwort', 'generate', 'create', 'strong'],
     logic: {
       buildPool: chars.buildPool, generate: chars.generate, entropyBits: chars.entropyBits, strength: chars.strength,

@@ -48,7 +48,7 @@
     title: 'Base64 and URL encode and decode',
     category: 'it',
     icon: 'binary',
-    description: 'Encode text to Base64 or URL percent-encoding, or decode it back. UTF-8 safe.',
+    description: 'Encode or decode Base64 and URL text.',
     keywords: ['base64', 'base 64', 'b64', 'url', 'url encode', 'percent', 'uri', 'query', 'escape', 'link', 'web address', 'encode', 'decode', 'kodieren', 'dekodieren'],
     logic: { base64Encode: base64Encode, base64Decode: base64Decode, urlEncode: urlEncode, urlDecode: urlDecode },
     render: function (container, ui) {

@@ -248,7 +248,7 @@
     title: 'Format and validate JSON or XML',
     category: 'it',
     icon: 'braces',
-    description: 'Pretty print or minify JSON or XML to one line, sort JSON keys, and see exactly where it is broken.',
+    description: 'Make JSON or XML readable and find what is broken.',
     keywords: ['json', 'xml', 'json formatter', 'xml formatter', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'lint', 'sort', 'soap', 'svg', 'format', 'formatieren'],
     logic: {
       detect: detect,
