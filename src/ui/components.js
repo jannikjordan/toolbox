@@ -144,10 +144,95 @@
     return h('div', { class: 'field-grid' }, children);
   }
 
+  /* Button that opens a file picker and hands the file's text to onText(text, file). FileReader works on file://. */
+  function fileButton(opts) {
+    var input = h('input', { type: 'file', class: 'visually-hidden', accept: opts.accept || null, tabindex: '-1', 'aria-hidden': 'true' });
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () { opts.onText(String(reader.result), file); };
+      reader.readAsText(file);
+      input.value = '';
+    });
+    var btn = button({ label: opts.label || 'Open file', variant: opts.variant || 'secondary', size: opts.size, onClick: function () { input.click(); } });
+    return h('span', { class: 'file-button' }, [btn, input]);
+  }
+
+  /* Save text as a file without a server: a Blob URL on a temporary link. */
+  function download(filename, text, mime) {
+    var url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+    var link = h('a', { href: url, download: filename, class: 'visually-hidden' });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  /*
+   * Editable table. rows is an array of arrays of strings and is changed in place.
+   * opts: header (first row is a header), maxRows (render limit), onChange(), onSort(col), onDeleteRow(r), onDeleteCol(c).
+   */
+  function editGrid(opts) {
+    var wrap = h('div', { class: 'grid-table-wrap' });
+
+    function cellInput(r, c, value, label) {
+      return h('input', {
+        type: 'text', class: 'grid-table__input', value: value, spellcheck: 'false', 'aria-label': label,
+        onInput: function (e) {
+          opts.rows[r][c] = e.target.value;
+          if (opts.onChange) opts.onChange();
+        }
+      });
+    }
+
+    function iconButton(label, text, onClick) {
+      return h('button', { type: 'button', class: 'grid-table__btn', 'aria-label': label, title: label, onClick: onClick }, text);
+    }
+
+    function render() {
+      var rows = opts.rows;
+      var cols = rows.reduce(function (n, row) { return Math.max(n, row.length); }, 0);
+      var limit = Math.min(rows.length, opts.maxRows || rows.length);
+      var start = opts.header ? 1 : 0;
+      var controls = h('tr', { class: 'grid-table__controls' }, [h('th', { class: 'grid-table__corner' })].concat(
+        range(cols).map(function (c) {
+          return h('th', {}, [
+            iconButton('Sort by column ' + (c + 1), '\u21C5', function () { opts.onSort(c); }),
+            iconButton('Delete column ' + (c + 1), '\u00D7', function () { opts.onDeleteCol(c); })
+          ]);
+        })
+      ));
+      var body = [];
+      for (var r = 0; r < limit; r++) {
+        var isHeader = opts.header && r === 0;
+        body.push(h('tr', { class: isHeader ? 'grid-table__head' : null }, [
+          h('th', { class: 'grid-table__rownum' }, [
+            isHeader ? h('span', { class: 'muted' }, 'Head') : h('span', {}, String(r - start + 1)),
+            iconButton('Delete row ' + (r + 1), '\u00D7', (function (row) { return function () { opts.onDeleteRow(row); }; })(r))
+          ])
+        ].concat(range(cols).map(function (c) {
+          return h('td', {}, cellInput(r, c, rows[r][c] === undefined ? '' : rows[r][c], 'Row ' + (r + 1) + ', column ' + (c + 1)));
+        }))));
+      }
+      wrap.textContent = '';
+      wrap.appendChild(h('table', { class: 'grid-table' }, [h('thead', {}, controls), h('tbody', {}, body)]));
+    }
+
+    function range(n) {
+      var out = [];
+      for (var i = 0; i < n; i++) out.push(i);
+      return out;
+    }
+
+    render();
+    return { el: wrap, render: render };
+  }
+
   function textarea(opts) {
     return h('textarea', {
       id: opts.id || nextId('text'),
-      class: 'textarea' + (opts.readonly ? ' textarea--readonly' : ''),
+      class: 'textarea' + (opts.readonly ? ' textarea--readonly' : '') + (opts.small ? ' textarea--sm' : ''),
       spellcheck: 'false',
       readonly: !!opts.readonly,
       placeholder: opts.placeholder || null,
@@ -223,7 +308,8 @@
 
   global.Toolbox.ui = {
     h: h, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
-    checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, textarea: textarea, panel: panel, toolbar: toolbar,
+    checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
+    download: download, editGrid: editGrid, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, textIO: textIO
   };
 })(window);
