@@ -210,31 +210,52 @@
     };
   }
 
+  /*
+   * Two steps, like dedicated diff tools: paste both texts, then the differences take the whole
+   * area (one scroll, so both sides always line up). "Edit texts" or a double click on a line goes
+   * back to the editors, at that line.
+   */
   function renderTexts(container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
       var opts = store.read('text-diff.options', { view: 'split', ignoreWhitespace: false, ignoreCase: false, onlyChanges: false });
       var timer = null;
-      var left = ui.textarea({ small: true, noWrap: true, ariaLabel: 'Original text', placeholder: 'Original text', onInput: schedule });
-      var right = ui.textarea({ small: true, noWrap: true, ariaLabel: 'Changed text', placeholder: 'Changed text', onInput: schedule });
-      var output = h('div', { class: 'diff' });
-      var resultPanel = ui.panel({
-        title: 'Differences', body: output,
-        actions: ui.copyButton(function () { return patch(left.value, right.value); }, { label: 'Copy patch', variant: 'ghost' })
-      });
+      var mode = 'edit';
+      var changes = [];
+      var current = -1;
+      var left = ui.textarea({ small: true, noWrap: true, ariaLabel: 'Original text', placeholder: 'Paste the original text', onInput: schedule });
+      var right = ui.textarea({ small: true, noWrap: true, ariaLabel: 'Changed text', placeholder: 'Paste the changed text', onInput: schedule });
+      var output = h('div', { class: 'diff', tabindex: '0', 'aria-label': 'Differences' });
+      var position = h('span', { class: 'muted' });
 
       var example = ui.exampleButton(function () {
         left.value = 'Dear team,\nthe meeting is on Monday at 10:00.\nPlease bring your laptop.\nThanks, Anna';
         right.value = 'Dear team,\nthe meeting moved to Tuesday at 10:00.\nPlease bring your laptop and charger.\nSee you there.\nThanks, Anna';
-        run();
+        setMode('diff');
       });
+      var compareBtn = ui.button({ label: 'Show differences', icon: 'git-compare', variant: 'primary', size: 'sm', onClick: function () { setMode('diff'); } });
+      var editBtn = ui.button({ label: 'Edit texts', icon: 'pencil', variant: 'secondary', size: 'sm', onClick: function () { setMode('edit'); } });
+      var prevBtn = ui.iconButton({ label: 'Previous change (Alt+Up)', icon: 'arrow-up', size: 'sm', onClick: function () { jump(-1); } });
+      var nextBtn = ui.iconButton({ label: 'Next change (Alt+Down)', icon: 'arrow-down', size: 'sm', onClick: function () { jump(1); } });
+      var resultPanel = ui.panel({
+        title: 'Differences', fill: true, body: output,
+        actions: [position, prevBtn, nextBtn, ui.copyButton(function () { return patch(left.value, right.value); }, { label: 'Copy patch', variant: 'ghost' }), editBtn]
+      });
+      var leftPanel = ui.panel({
+        title: 'Original', fill: true, body: left,
+        actions: [example, ui.button({ label: 'Swap', icon: 'arrow-left-right', variant: 'ghost', size: 'sm', onClick: function () {
+          var tmp = left.value; left.value = right.value; right.value = tmp; run();
+        } })]
+      });
+      var rightPanel = ui.panel({ title: 'Changed', fill: true, body: right, actions: compareBtn });
+      var editors = h('div', { class: 'grid-2' }, [leftPanel.el, rightPanel.el]);
 
       function schedule() {
         clearTimeout(timer);
         timer = setTimeout(run, 150);
       }
 
-      function cell(side, kind) {
+      function cell(side) {
         if (!side) return [h('span', { class: 'diff__num' }), h('span', { class: 'diff__text diff__text--empty' })];
         var text = h('span', { class: 'diff__text' });
         if (side.parts) {
@@ -247,49 +268,107 @@
         return [h('span', { class: 'diff__num' }, String(side.n)), text];
       }
 
-      function line(type, side, sign) {
-        return h('div', { class: 'diff__row diff__row--' + type }, [h('span', { class: 'diff__sign' }, sign)].concat(cell(side)));
+      function line(type, side, sign, which) {
+        var row = h('div', { class: 'diff__row diff__row--' + type }, [h('span', { class: 'diff__sign' }, sign)].concat(cell(side)));
+        if (side) { row.setAttribute('data-side', which); row.setAttribute('data-line', String(side.n)); }
+        return row;
       }
 
       function draw(rows) {
         output.textContent = '';
         output.className = 'diff diff--' + opts.view;
+        changes = [];
+        var inChange = false;
         rows.forEach(function (row) {
+          var node;
           if (row.type === 'skip') {
-            output.appendChild(h('div', { class: 'diff__skip' }, row.count + ' unchanged lines'));
-            return;
-          }
-          if (opts.view === 'split') {
+            node = h('div', { class: 'diff__skip' }, row.count + ' unchanged lines');
+          } else if (opts.view === 'split') {
             var leftType = row.type === 'add' ? 'none' : (row.type === 'same' ? 'same' : 'del');
             var rightType = row.type === 'del' ? 'none' : (row.type === 'same' ? 'same' : 'add');
-            output.appendChild(h('div', { class: 'diff__pair' }, [
-              line(leftType, row.left, row.type === 'same' || !row.left ? '' : '-'),
-              line(rightType, row.right, row.type === 'same' || !row.right ? '' : '+')
-            ]));
+            node = h('div', { class: 'diff__pair' }, [
+              line(leftType, row.left, row.type === 'same' || !row.left ? '' : '-', 'left'),
+              line(rightType, row.right, row.type === 'same' || !row.right ? '' : '+', 'right')
+            ]);
           } else if (row.type === 'same') {
-            output.appendChild(line('same', row.right, ''));
+            node = line('same', row.right, '', 'right');
           } else {
-            if (row.left) output.appendChild(line('del', row.left, '-'));
-            if (row.right) output.appendChild(line('add', row.right, '+'));
+            node = h('div', { class: 'diff__group' }, [
+              row.left ? line('del', row.left, '-', 'left') : null,
+              row.right ? line('add', row.right, '+', 'right') : null
+            ]);
           }
+          var changed = row.type !== 'same' && row.type !== 'skip';
+          if (changed && !inChange) changes.push(node); // first row of each block of changes
+          inChange = changed;
+          output.appendChild(node);
         });
+        current = -1;
+        showPosition();
+      }
+
+      function showPosition() {
+        position.textContent = changes.length ? (current < 0 ? changes.length + (changes.length === 1 ? ' change' : ' changes') : 'Change ' + (current + 1) + ' of ' + changes.length) : '';
+        prevBtn.disabled = !changes.length;
+        nextBtn.disabled = !changes.length;
+      }
+
+      function jump(step) {
+        if (!changes.length) return;
+        current = current < 0 ? (step > 0 ? 0 : changes.length - 1) : (current + step + changes.length) % changes.length;
+        changes.forEach(function (node, idx) { node.classList.toggle('diff__current', idx === current); });
+        var target = changes[current];
+        output.scrollTop = Math.max(0, target.offsetTop - output.offsetTop - output.clientHeight / 3);
+        showPosition();
       }
 
       function run() {
+        var empty = !left.value && !right.value;
+        example.hidden = !empty;
+        compareBtn.disabled = empty;
+        if (mode !== 'diff') return;
         var rows = compare(left.value, right.value, opts);
         var s = stats(rows);
-        example.hidden = !!(left.value || right.value);
-        if (!left.value && !right.value) {
-          output.textContent = '';
-          output.appendChild(h('p', { class: 'muted diff__empty' }, 'Paste two texts above to compare them.'));
-          resultPanel.setMeta('');
-          return;
-        }
         resultPanel.setMeta(s.added || s.removed || s.changed
           ? s.changed + ' changed, ' + s.added + ' added, ' + s.removed + ' removed'
           : 'No differences');
         draw(opts.onlyChanges ? onlyChanges(rows) : rows);
       }
+
+      function setMode(next) {
+        mode = next === 'diff' && (left.value || right.value) ? 'diff' : 'edit';
+        editors.hidden = mode === 'diff';
+        resultPanel.el.hidden = mode !== 'diff';
+        diffOptions.hidden = mode !== 'diff';
+        run();
+        if (mode === 'diff') { output.scrollTop = 0; output.focus(); }
+      }
+
+      /* Back to the editors with the caret on the line that was double clicked. */
+      function editAt(which, lineNo) {
+        setMode('edit');
+        var area = which === 'left' ? left : right;
+        var lines = area.value.split('\n');
+        var offset = 0;
+        for (var k = 0; k < lineNo - 1 && k < lines.length; k++) offset += lines[k].length + 1;
+        area.focus();
+        area.setSelectionRange(offset, offset + (lines[lineNo - 1] || '').length);
+        var lineHeight = parseFloat(global.getComputedStyle(area).lineHeight) || 20;
+        area.scrollTop = Math.max(0, (lineNo - 4) * lineHeight);
+      }
+
+      output.addEventListener('dblclick', function (e) {
+        var row = e.target.closest && e.target.closest('[data-line]');
+        if (row) editAt(row.getAttribute('data-side'), Number(row.getAttribute('data-line')));
+      });
+      output.addEventListener('keydown', function (e) {
+        if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); jump(e.key === 'ArrowDown' ? 1 : -1); }
+      });
+      [left, right].forEach(function (area) {
+        area.addEventListener('keydown', function (e) {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); setMode('diff'); }
+        });
+      });
 
       function setOpt(key) {
         return function (value) { opts[key] = value; store.write('text-diff.options', opts); run(); };
@@ -299,24 +378,20 @@
         label: 'View', options: [{ value: 'split', label: 'Side by side' }, { value: 'unified', label: 'Unified' }],
         value: opts.view, onChange: setOpt('view')
       });
-
-      container.appendChild(h('div', { class: 'grid-2' }, [
-        ui.panel({
-          title: 'Original', fill: true, body: left,
-          actions: [example, ui.button({ label: 'Swap', icon: 'arrow-left-right', variant: 'ghost', size: 'sm', onClick: function () {
-            var tmp = left.value; left.value = right.value; right.value = tmp; run();
-          } })]
-        }).el,
-        ui.panel({ title: 'Changed', fill: true, body: right }).el
-      ]));
-      container.appendChild(ui.toolbar([
+      var diffOptions = h('div', { class: 'toolbar' }, [
         view.el,
         ui.checkbox({ label: 'Ignore whitespace', checked: opts.ignoreWhitespace, onChange: setOpt('ignoreWhitespace') }).el,
         ui.checkbox({ label: 'Ignore case', checked: opts.ignoreCase, onChange: setOpt('ignoreCase') }).el,
-        ui.checkbox({ label: 'Only changes', checked: opts.onlyChanges, onChange: setOpt('onlyChanges') }).el
-      ]));
+        ui.checkbox({ label: 'Only changes', checked: opts.onlyChanges, onChange: setOpt('onlyChanges') }).el,
+        h('span', { class: 'toolbar__spacer' }),
+        h('span', { class: 'muted' }, 'Double click a line to edit it')
+      ]);
+
+      container.appendChild(diffOptions);
+      container.appendChild(editors);
       container.appendChild(resultPanel.el);
-      run();
+      setMode('edit');
+      left.focus();
       return function () { clearTimeout(timer); };
   }
 
