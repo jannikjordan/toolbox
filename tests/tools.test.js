@@ -61,7 +61,7 @@ test('random string rejects biased values', () => {
 });
 
 test('markdown tree', () => {
-  const { toTree, smartEnter, indentLine } = logic('md-tree');
+  const { toTree, smartEnter, indentLine } = logic('markdown-edit');
   const input = ['+ root', '    + src', '        + a.js', '    + README.md'].join('\n');
   assert.equal(toTree(input, 'unicode'), ['root', '├── src', '│   └── a.js', '└── README.md'].join('\n'));
   assert.equal(toTree(input, 'ascii'), ['root', '|-- src', '|   \\-- a.js', '\\-- README.md'].join('\n'));

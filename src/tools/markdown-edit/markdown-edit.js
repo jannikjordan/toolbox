@@ -3,6 +3,7 @@
  * Markdown is the source of truth. marked renders it, DOMPurify cleans every bit of HTML
  * before it reaches the page, and Turndown turns rich text edits back into Markdown.
  * Remote images are not loaded (no external requests); they show as their alt text.
+ * A second mode turns an indented Markdown list into a folder tree.
  */
 (function (global) {
   'use strict';
@@ -1028,16 +1029,102 @@
     };
   }
 
-  global.Toolbox.register({
-    id: 'markdown-edit',
-    name: 'Markdown editor',
-    title: 'Markdown editor',
-    category: 'text',
-    icon: 'file-text',
-    description: 'Write Markdown or rich text with a live preview, footnotes, callouts and math. Save as Markdown, HTML or PDF.',
-    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'write', 'text', 'schreiben', 'notizen', 'gfm', 'table', 'task list', 'footnote', 'callout', 'math', 'latex', 'pdf', 'export'],
-    logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc, safeUrl: safeUrl, safeImageUrl: safeImageUrl, langClass: langClass, documentTitle: documentTitle, slug: slug },
-    render: function (container, ui) {
+  /*
+   * Folder tree: an indented Markdown list becomes a folder tree (├── └──) for READMEs and docs.
+   * Own scope, so its names do not clash with the editor's.
+   */
+  var tree = (function () {
+    var STYLES = {
+      unicode: { label: 'Unicode', pipe: '│   ', tee: '├── ', end: '└── ' },
+      double: { label: 'Double', pipe: '║   ', tee: '╠══ ', end: '╚══ ' },
+      bold: { label: 'Bold', pipe: '┃   ', tee: '┣━━ ', end: '┗━━ ' },
+      ascii: { label: 'ASCII', pipe: '|   ', tee: '|-- ', end: '\\-- ' },
+      arrow: { label: 'Arrow', pipe: '│   ', tee: '├─► ', end: '└─► ' }
+    };
+
+    var ITEM = /^\s*[-+*](\s|$)/;
+    var INDENT = '    ';
+
+    /* Tabs count as 4 spaces so mixed indentation still nests correctly. */
+    function parse(text) {
+      return text.split(/\r?\n/).filter(function (line) { return ITEM.test(line); }).map(function (line) {
+        var expanded = line.replace(/\t/g, INDENT);
+        return { indent: expanded.search(/\S/), content: expanded.trim().replace(/^[-+*]\s*/, '') };
+      });
+    }
+
+    /* True if a later item sits at exactly this indent before the tree climbs above it. */
+    function hasMoreAt(items, from, indent) {
+      for (var i = from + 1; i < items.length; i++) {
+        if (items[i].indent < indent) return false;
+        if (items[i].indent === indent) return true;
+      }
+      return false;
+    }
+
+    function toTree(text, styleKey) {
+      var style = STYLES[styleKey] || STYLES.unicode;
+      var items = parse(text);
+      var stack = [];
+      return items.map(function (item, i) {
+        while (stack.length && stack[stack.length - 1] >= item.indent) stack.pop();
+        /* Top-level items (indent 0) draw no column, like the `tree` command. */
+        var prefix = stack.filter(function (level) { return level > 0; }).map(function (level) { return hasMoreAt(items, i, level) ? style.pipe : INDENT; }).join('');
+        if (item.indent > 0) prefix += hasMoreAt(items, i, item.indent) ? style.tee : style.end;
+        stack.push(item.indent);
+        return prefix + item.content;
+      }).join('\n');
+    }
+
+    /*
+     * Editor helpers, pure so they are testable. Each takes the textarea value and
+     * cursor and returns { value, cursor } or null when the key is not handled.
+     */
+    function lineBounds(value, cursor) {
+      var start = value.lastIndexOf('\n', cursor - 1) + 1;
+      var endIdx = value.indexOf('\n', cursor);
+      return { start: start, end: endIdx === -1 ? value.length : endIdx };
+    }
+
+    function indentLine(value, cursor, outdent) {
+      var b = lineBounds(value, cursor);
+      var line = value.slice(b.start, b.end);
+      var next = outdent ? line.replace(/^( {1,4}|\t)/, '') : INDENT + line;
+      var delta = next.length - line.length;
+      return { value: value.slice(0, b.start) + next + value.slice(b.end), cursor: Math.max(b.start, cursor + delta) };
+    }
+
+    /* Enter keeps indent and marker; Enter on an empty item outdents it instead. */
+    function smartEnter(value, cursor) {
+      var b = lineBounds(value, cursor);
+      var line = value.slice(b.start, cursor);
+      var match = /^(\s*)([-+*])\s*(.*)$/.exec(line);
+      if (!match) return null;
+      if (!match[3] && value.slice(cursor, b.end).trim() === '') {
+        if (!match[1]) return null;
+        return indentLine(value, cursor, true);
+      }
+      var insert = '\n' + match[1] + match[2] + ' ';
+      return { value: value.slice(0, cursor) + insert + value.slice(cursor), cursor: cursor + insert.length };
+    }
+
+    var SAMPLE = [
+      '- my-project',
+      '    - src',
+      '        - components',
+      '            - Button.js',
+      '        - utils',
+      '            - helpers.js',
+      '    - public',
+      '        - index.html',
+      '    - README.md'
+    ].join('\n');
+
+    return { STYLES: STYLES, SAMPLE: SAMPLE, toTree: toTree, parse: parse, indentLine: indentLine, smartEnter: smartEnter };
+  })();
+
+  /* lead: the Document / Folder tree switch, put first in this view's own toolbar to save a row. */
+  function renderEditor(container, ui, lead) {
       var h = ui.h;
       var store = global.Toolbox.storage;
       var state = { mode: store.read('markdown-edit.mode', 'markdown'), text: store.read('markdown-edit.text', SAMPLE) };
@@ -1107,6 +1194,7 @@
       var editPanel = ui.panel({ title: 'Editor', fill: true, body: rich.bars.concat([source, rich.el]), actions: mode.el });
       var viewPanel = ui.panel({ title: 'Preview', fill: true, body: view });
       container.appendChild(ui.toolbar([
+        lead,
         ui.copyButton(function () { return state.text; }, { label: 'Copy Markdown', variant: 'secondary' }),
         ui.copyButton(function () { return purify().sanitize(toHtml(state.text), CLEAN); }, { label: 'Copy HTML', variant: 'secondary' }),
         ui.fileButton({ label: 'Open .md', accept: '.md,.markdown,.txt,text/markdown,text/plain', size: 'sm', onText: loadText }),
@@ -1128,6 +1216,74 @@
       preview();
       setMode(state.mode);
       return function () { clearTimeout(timer); rich.destroy(); };
+  }
+
+  function renderTree(container, ui, lead) {
+      var store = global.Toolbox.storage;
+      var style = store.read('md-tree.style', 'unicode');
+      var io;
+      var picker = ui.segmented({
+        label: 'Tree style',
+        options: Object.keys(tree.STYLES).map(function (key) { return { value: key, label: tree.STYLES[key].label }; }),
+        value: style,
+        onChange: function (value) { style = value; store.write('md-tree.style', value); io.update(); }
+      });
+      io = ui.textIO(container, {
+        initial: store.read('md-tree.input', tree.SAMPLE),
+        inputLabel: 'Markdown list',
+        example: tree.SAMPLE,
+        outputLabel: 'Tree',
+        controls: [lead, picker.el, ui.h('span', { class: 'muted' }, 'Tab indents, Shift + Tab outdents, Enter continues the list.')],
+        transform: function (text) {
+          store.write('md-tree.input', text);
+          return { ok: true, value: tree.toTree(text, style) };
+        }
+      });
+      io.input.addEventListener('keydown', function (event) {
+        var el = io.input;
+        var result = null;
+        if (event.key === 'Tab') result = tree.indentLine(el.value, el.selectionStart, event.shiftKey);
+        else if (event.key === 'Enter' && !event.shiftKey) result = tree.smartEnter(el.value, el.selectionStart);
+        if (!result) return;
+        event.preventDefault();
+        el.value = result.value;
+        el.selectionStart = el.selectionEnd = result.cursor;
+        io.update();
+      });
+  }
+
+  global.Toolbox.register({
+    id: 'markdown-edit',
+    name: 'Markdown editor',
+    title: 'Markdown editor',
+    category: 'text',
+    icon: 'file-text',
+    description: 'Write Markdown or rich text with a live preview and save it as Markdown, HTML or PDF, or draw a folder tree.',
+    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'write', 'text', 'schreiben', 'notizen', 'gfm', 'table', 'task list', 'footnote', 'callout', 'math', 'latex', 'pdf', 'export', 'markdown tree', 'folder tree', 'tree', 'folder', 'directory', 'structure', 'ordner', 'verzeichnis', 'baum'],
+    logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc, safeUrl: safeUrl, safeImageUrl: safeImageUrl, langClass: langClass, documentTitle: documentTitle, slug: slug,
+      toTree: tree.toTree, parseTree: tree.parse, indentLine: tree.indentLine, smartEnter: tree.smartEnter },
+    render: function (container, ui) {
+      var store = global.Toolbox.storage;
+      var kind = store.read('markdown-edit.kind', 'document');
+      var body = ui.h('div', { class: 'page-body' });
+      var cleanup = null;
+
+      function show() {
+        if (cleanup) cleanup();
+        body.textContent = '';
+        var result = (kind === 'tree' ? renderTree : renderEditor)(body, ui, picker.el);
+        cleanup = typeof result === 'function' ? result : null;
+      }
+
+      var picker = ui.segmented({
+        label: 'Markdown tool',
+        options: [{ value: 'document', label: 'Document' }, { value: 'tree', label: 'Folder tree' }],
+        value: kind,
+        onChange: function (value) { kind = value; store.write('markdown-edit.kind', value); show(); }
+      });
+      container.appendChild(body);
+      show();
+      return function () { if (cleanup) cleanup(); };
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
