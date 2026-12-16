@@ -15,9 +15,9 @@
   }
 
   function xmlTools() {
-    var tool = global.Toolbox.get('xml-format');
+    var tool = global.Toolbox.get('format');
     if (!tool) throw new Error('XML formatter is not loaded');
-    return tool.logic;
+    return { format: tool.logic.xmlFormat, tokenize: tool.logic.tokenize, check: tool.logic.check };
   }
 
   function decodeEntities(text) {
@@ -149,7 +149,7 @@
 
   /* JSON.parse messages differ per browser; the JSON formatter scanner gives line and column everywhere. */
   function jsonError(text, err) {
-    var json = global.Toolbox.get('json-format');
+    var json = global.Toolbox.get('format');
     var found = json ? json.logic.findError(text) : null;
     return found ? found.message + ' (line ' + found.line + ', column ' + found.column + ')' : err.message;
   }
