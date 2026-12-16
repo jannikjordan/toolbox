@@ -18,7 +18,7 @@
 |:-:|---|---|---|
 | <img src="docs/icons/case-sensitive.svg" width="20" height="20" alt=""> | [Change text case](https://toolbox.jannikjordan.de/#/case) | Text | Convert text to UPPER, lower, Title, camelCase, snake_case and more. |
 | <img src="docs/icons/list-filter.svg" width="20" height="20" alt=""> | [Clean up lines](https://toolbox.jannikjordan.de/#/line-tools) | Text | Trim lines, remove empty lines and duplicates, sort, reverse, or count how often each line appears. |
-| <img src="docs/icons/file-text.svg" width="20" height="20" alt=""> | [Markdown editor](https://toolbox.jannikjordan.de/#/markdown-edit) | Text | Write Markdown or rich text with a live preview. Copy as Markdown or HTML, open and save .md files. |
+| <img src="docs/icons/file-text.svg" width="20" height="20" alt=""> | [Markdown editor](https://toolbox.jannikjordan.de/#/markdown-edit) | Text | Write Markdown or rich text with a live preview, footnotes, callouts and math. Save as Markdown, HTML or PDF. |
 | <img src="docs/icons/folder-tree.svg" width="20" height="20" alt=""> | [Markdown folder tree](https://toolbox.jannikjordan.de/#/md-tree) | Text | Turn an indented Markdown list into a folder tree for READMEs and docs. |
 | <img src="docs/icons/text-wrap.svg" width="20" height="20" alt=""> | [Wrap every line](https://toolbox.jannikjordan.de/#/line-wrap) | Text | Add text before and after every line, handle the first and last line, keep lines or join them into one. For SQL IN lists and more. |
 | <img src="docs/icons/git-compare.svg" width="20" height="20" alt=""> | [Compare two lists](https://toolbox.jannikjordan.de/#/list-compare) | Compare | Paste two lists and see what is only in the first, only in the second, and in both. |

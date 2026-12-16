@@ -217,6 +217,30 @@
   }
 
   /*
+   * Prints only a copy of node (for "Save as PDF" in the browser's print dialog). The copy sits in a
+   * .print-root that print CSS shows alone; the page title becomes the suggested file name.
+   */
+  function printNode(node, title) {
+    var root = h('div', { class: 'print-root' }, node.cloneNode(true));
+    var oldTitle = document.title;
+    document.body.appendChild(root);
+    document.documentElement.classList.add('is-printing');
+    if (title) document.title = title;
+    var done = false;
+    function cleanup() {
+      if (done) return;
+      done = true;
+      root.remove();
+      document.documentElement.classList.remove('is-printing');
+      document.title = oldTitle;
+      global.removeEventListener('afterprint', cleanup);
+    }
+    global.addEventListener('afterprint', cleanup);
+    global.print();
+    setTimeout(cleanup, 1000); // print() returns after the dialog in Chrome; afterprint covers Safari
+  }
+
+  /*
    * Area that takes a file by drop, click (file picker) or paste (Ctrl+V / Cmd+V anywhere on the page).
    * opts: label, hint, accept (for example 'image/*'), multiple, onFile(file), onError(message).
    * Returns { el, destroy }; call destroy() when the tool unmounts to drop the page-wide paste listener.
@@ -469,7 +493,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

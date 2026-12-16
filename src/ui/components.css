@@ -474,6 +474,39 @@ a.btn { text-decoration: none; }
 .md-body th { background: var(--color-surface-2); }
 .md-body hr { border: 0; border-top: 1px solid var(--color-border); margin: 1.5em 0; }
 .md-image-note { color: var(--color-muted); font-style: italic; }
+.md-body .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Callouts (GitHub alerts): one accent per type, from the diff and status tokens so dark mode follows. */
+.md-body .markdown-alert { margin: 0 0 0.9em; padding: var(--space-2) var(--space-4); border-left: 4px solid var(--alert, var(--color-accent)); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--color-surface-2); }
+.md-body .markdown-alert > :last-child { margin-bottom: 0; }
+.md-body .markdown-alert-title { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-1); font-weight: 600; color: var(--alert, var(--color-accent-text)); user-select: none; }
+.md-body .markdown-alert-title svg { fill: currentColor; }
+.md-body .markdown-alert-note { --alert: #2f81f7; }
+.md-body .markdown-alert-tip { --alert: var(--color-success-text); }
+.md-body .markdown-alert-important { --alert: #8957e5; }
+.md-body .markdown-alert-warning { --alert: var(--color-warn-text); }
+.md-body .markdown-alert-caution { --alert: var(--color-danger); }
+.md-body .footnotes { margin-top: 1.5em; padding-top: var(--space-2); border-top: 1px solid var(--color-border-soft); font-size: 0.9em; color: var(--color-text-2); }
+.md-body sup a { text-decoration: none; }
+.md-body .md-math { font-size: 1.05em; }
+.md-body div.md-math { margin: 0 0 0.9em; overflow-x: auto; }
+.rich-editor .md-math { cursor: pointer; border-radius: var(--radius-sm); }
+.rich-editor .md-math:hover { background: var(--color-accent-soft); }
+
+/* Printing one node (ui.printNode): only the copy in .print-root is printed, in light colors. */
+.print-root { display: none; }
+@media print {
+  html.is-printing body > :not(.print-root) { display: none !important; }
+  html.is-printing, html.is-printing body { background: #fff; }
+  html.is-printing .print-root { display: block; }
+  .print-root .md-preview { min-height: 0; padding: 0; overflow: visible; }
+  .print-root {
+    --color-text: #1f2328; --color-text-2: #3d444d; --color-muted: #59636e; --color-surface-2: #f2f4f7;
+    --color-border: #d1d9e0; --color-border-soft: #e4e8ec; --color-accent-text: #0969da; --color-accent: #0969da;
+    --color-success-text: #065f46; --color-warn-text: #92400e; --color-danger: #b91c1c;
+    color: #1f2328; background: #fff;
+  }
+  .print-root pre { white-space: pre-wrap; }
+}
 .md-preview, .rich-editor {
   flex: 1;
   min-height: 0;
