@@ -53,6 +53,8 @@
   --color-diff-del-strong: #fecaca;
 
   --shadow-sm: 0 1px 2px rgb(28 25 23 / 12%);
+  --shadow-lg: 0 20px 50px rgb(28 25 23 / 22%);
+  --color-overlay: rgb(28 25 23 / 40%);
   --focus-ring: 2px solid var(--color-accent);
 }
 
@@ -82,4 +84,6 @@
   --color-diff-add-strong: #14532d;
   --color-diff-del-strong: #7f1d1d;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-lg: 0 20px 50px rgb(0 0 0 / 55%);
+  --color-overlay: rgb(0 0 0 / 55%);
 }
