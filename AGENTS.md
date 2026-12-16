@@ -7,7 +7,7 @@ Instructions for every AI agent (Claude Code, Codex, others) working in this rep
 Toolbox: a suite of small browser tools (text converters, generators, file helpers).
 Everything runs client-side. No server, no tracking, no network calls.
 
-- Repo: `jannikjordan/browser-tools`. Default branch: `main`. Work on feature branches, merge by PR.
+- Repo: `jannikjordan/toolbox`. Default branch: `main`. Work on feature branches, merge by PR.
 - Hosting: Cloudflare Pages (build `npm run build`, output `dist`).
 - Releases: push a tag `vX.Y.Z`, the Release workflow attaches a zip of `dist/`.
 
