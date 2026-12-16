@@ -2,7 +2,7 @@
 
 Small browser tools that run fully offline. Nothing is uploaded.
 
-**Tools:** Base64, Case converter, Compare lists, Cron explainer, CSV editor, CSV to SQL, Image resize, JSON / YAML / XML, JSON formatter, Line tools, Line wrapper, Markdown editor, Markdown tree, Passphrase generator, PDF pages, QR code, Random string, SQL formatter, Subnet calculator, Text diff, URL encode, XML formatter.
+**Tools:** Base64, Case converter, Compare lists, Cron explainer, CSV editor, CSV to SQL, Image resize, JSON / YAML / XML, JSON formatter, Line tools, Line wrapper, Markdown editor, Markdown tree, Passphrase generator, PDF pages, QR code, Random string, SQL formatter, Subnet calculator, Text diff, Timestamp converter, URL encode, XML formatter.
 
 ## Use
 
