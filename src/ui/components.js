@@ -152,6 +152,7 @@
       readonly: !!opts.readonly,
       placeholder: opts.placeholder || null,
       'aria-label': opts.ariaLabel || null,
+      wrap: opts.noWrap ? 'off' : null,
       value: opts.value || '',
       onInput: opts.onInput
     });
@@ -189,13 +190,13 @@
 
   /*
    * Standard "text in, text out" layout used by most text tools.
-   * transform(text) returns { ok: true, value } or { ok: false, error }.
+   * transform(text) returns { ok: true, value } or { ok: false, error }. noWrap: true for code (no soft wrap).
    * Returns { input, output, update } so tools can add controls that re-run it.
    */
   function textIO(container, opts) {
     var inputId = nextId('in');
-    var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, onInput: update });
-    var output = textarea({ readonly: true, ariaLabel: 'Output' });
+    var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, noWrap: opts.noWrap, onInput: update });
+    var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap });
     var inPanel = panel({
       title: opts.inputLabel || 'Input', labelFor: inputId, fill: true, body: input,
       actions: button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })
