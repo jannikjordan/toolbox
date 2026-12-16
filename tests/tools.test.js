@@ -40,7 +40,7 @@ test('url encode and decode', () => {
 });
 
 test('random string uses only the pool and the right length', () => {
-  const { buildPool, generate, entropyBits } = logic('random-string');
+  const { buildPool, generate, entropyBits } = logic('password');
   const pool = buildPool({ digits: true });
   assert.equal(pool, '0123456789');
   const value = generate(pool, 64);
@@ -52,7 +52,7 @@ test('random string uses only the pool and the right length', () => {
 });
 
 test('random string rejects biased values', () => {
-  const { generate } = logic('random-string');
+  const { generate } = logic('password');
   let call = 0;
   // First value is above the unbiased limit for a pool of 3 and must be skipped.
   const fake = (arr) => { arr.fill(call++ === 0 ? 0xffffffff : 4); arr[1] = 5; return arr; };
@@ -145,7 +145,7 @@ test('compare lists', () => {
 
 test('passphrase generator', () => {
   globalThis.ToolboxWordlists = { effLarge: require('../src/vendor/eff-wordlist/eff-large-wordlist.js') };
-  const { generate, entropyBits, randomIndex } = logic('passphrase');
+  const { passphrase: generate, passphraseBits: entropyBits, randomIndex } = logic('password');
   assert.equal(globalThis.ToolboxWordlists.effLarge.length, 7776);
   const phrase = generate({ words: 5, separator: 'dash', capitalize: true, number: false });
   const parts = phrase.split('-');
