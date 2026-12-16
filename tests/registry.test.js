@@ -77,3 +77,10 @@ test('search ranks name hits first and forgives doubled letters', () => {
   assert.deepEqual(Toolbox.search(''), []);
   assert.deepEqual(Toolbox.search('zzzqqq'), []);
 });
+
+test('every text in, text out tool offers an example', () => {
+  for (const file of toolFiles()) {
+    const src = fs.readFileSync(file, 'utf8');
+    if (src.includes('ui.textIO(')) assert.match(src, /\bexample: /, path.basename(file) + ' uses textIO without an example');
+  }
+});

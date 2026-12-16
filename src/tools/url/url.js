@@ -39,6 +39,7 @@
       var plus = ui.checkbox({ label: 'Decode + as space', checked: true, onChange: function () { io.update(); } });
       io = ui.textIO(container, {
         placeholder: 'https://example.com/search?q=hello world',
+        example: function () { return mode === 'decode' ? 'Gr%C3%BC%C3%9Fe%20aus%20Kiel%20%26%20Hamburg' : 'Grüße aus Kiel & Hamburg'; },
         controls: [picker.el],
         footer: [full.el, plus.el],
         transform: function (text) {

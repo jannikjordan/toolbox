@@ -47,6 +47,7 @@
       var urlSafe = ui.checkbox({ label: 'URL-safe alphabet (- and _)', onChange: function () { io.update(); } });
       io = ui.textIO(container, {
         placeholder: 'Type or paste text',
+        example: function () { return mode === 'decode' ? 'SGVsbG8sIHdvcmxkIQ==' : 'Hello, world!'; },
         controls: [picker.el],
         footer: [urlSafe.el],
         transform: function (text) {

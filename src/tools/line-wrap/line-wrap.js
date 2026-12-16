@@ -122,6 +122,7 @@
 
       io = ui.textIO(container, {
         placeholder: 'One value per line',
+        example: 'alpha\nbeta\ngamma',
         transform: function (value) { return { ok: true, value: wrap(value, opts) }; }
       });
       firstFields.hidden = !opts.firstOn;
