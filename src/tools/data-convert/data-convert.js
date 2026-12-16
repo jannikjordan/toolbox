@@ -191,7 +191,7 @@
     category: 'data',
     icon: 'arrow-left-right',
     description: 'Paste JSON, YAML or XML into any box; the other two update as you type.',
-    keywords: ['json', 'yaml', 'yml', 'xml', 'convert', 'converter', 'transform', 'config'],
+    keywords: ['json', 'yaml', 'yml', 'xml', 'convert', 'converter', 'transform', 'config', 'umwandeln'],
     logic: { parse: parse, stringify: stringify, convert: convert, xmlToValue: xmlToValue, valueToXml: valueToXml, xmlName: xmlName },
     render: function (container, ui) {
       var h = ui.h;

@@ -221,7 +221,7 @@
     category: 'network',
     icon: 'network',
     description: 'Network, broadcast, host range, mask and wildcard for IPv4 and IPv6, and a split into smaller subnets.',
-    keywords: ['subnet', 'cidr', 'ip', 'ipv4', 'ipv6', 'netmask', 'wildcard', 'broadcast', 'network', 'prefix'],
+    keywords: ['subnet', 'cidr', 'ip', 'ipv4', 'ipv6', 'netmask', 'wildcard', 'broadcast', 'network', 'prefix', 'subnetz', 'netzwerk', 'netzmaske'],
     logic: { calculate: calculate, parseV6: parseV6, v6: v6 },
     render: function (container, ui) {
       var h = ui.h;

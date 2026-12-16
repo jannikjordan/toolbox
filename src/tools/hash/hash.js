@@ -93,7 +93,7 @@
     category: 'encoding',
     icon: 'hash',
     description: 'MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 of text or a file, and a check against an expected checksum.',
-    keywords: ['hash', 'checksum', 'md5', 'sha1', 'sha256', 'sha512', 'crc32', 'digest', 'verify', 'file', 'integrity'],
+    keywords: ['hash', 'checksum', 'md5', 'sha1', 'sha256', 'sha512', 'crc32', 'digest', 'verify', 'file', 'integrity', 'prüfsumme'],
     logic: { hashAll: hashAll, crc32: crc32, findMatch: findMatch, hexToBase64: hexToBase64, utf8: utf8 },
     render: function (container, ui) {
       var h = ui.h;

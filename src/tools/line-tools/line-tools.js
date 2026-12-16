@@ -61,7 +61,7 @@
     category: 'text',
     icon: 'list-filter',
     description: 'Trim lines, remove empty lines and duplicates, sort, reverse, or count how often each line appears.',
-    keywords: ['sort', 'unique', 'dedupe', 'duplicates', 'distinct', 'empty lines', 'trim', 'reverse', 'count', 'lines'],
+    keywords: ['sort', 'unique', 'dedupe', 'duplicates', 'distinct', 'empty lines', 'trim', 'reverse', 'count', 'lines', 'remove duplicates', 'doppelte', 'sortieren', 'zeilen', 'leerzeilen'],
     logic: { apply: apply },
     render: function (container, ui) {
       var store = global.Toolbox.storage;

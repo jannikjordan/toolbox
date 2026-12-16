@@ -39,7 +39,7 @@
     category: 'text',
     icon: 'git-compare',
     description: 'Paste two lists and see what is only in the first, only in the second, and in both.',
-    keywords: ['compare', 'diff', 'lists', 'missing', 'intersection', 'except', 'lines', 'ids'],
+    keywords: ['compare', 'diff', 'lists', 'missing', 'intersection', 'except', 'lines', 'ids', 'vergleichen', 'listen', 'unterschied'],
     logic: { compareLists: compareLists },
     render: function (container, ui) {
       var store = global.Toolbox.storage;

@@ -28,7 +28,7 @@
     category: 'encoding',
     icon: 'binary',
     description: 'Encode text to Base64 or decode it back. UTF-8 safe.',
-    keywords: ['encode', 'decode', 'b64'],
+    keywords: ['encode', 'decode', 'b64', 'base 64', 'kodieren', 'dekodieren'],
     logic: { encode: encode, decode: decode },
     render: function (container, ui) {
       var mode = 'encode';

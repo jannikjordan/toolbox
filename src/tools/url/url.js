@@ -20,7 +20,7 @@
     category: 'encoding',
     icon: 'link',
     description: 'Percent-encode text for URLs or decode it back.',
-    keywords: ['percent', 'uri', 'query', 'escape'],
+    keywords: ['percent', 'uri', 'query', 'escape', 'url', 'link', 'web address', 'kodieren'],
     logic: { encode: encode, decode: decode },
     render: function (container, ui) {
       var mode = 'encode';
