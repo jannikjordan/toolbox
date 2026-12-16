@@ -1,6 +1,7 @@
 name: Release
 
-# 1. Jannik approves the dev -> main PR: wait for ci-ok, merge it.
+# 1. Jannik approves the dev -> main PR: run the test suite and build on the approved commit.
+#    Green: wait for ci-ok, merge. Red: comment on the PR, Jannik steps in.
 # 2. On every new main commit: tag YYYY.MM.V, write notes from commits, publish the offline zip.
 # The merge runs here (not via auto-merge) because a merge made with GITHUB_TOKEN would not
 # start a push workflow on main. A manual merge on GitHub triggers the push path instead.
@@ -19,7 +20,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm run verify
+        env:
+          REQUIRE_BROWSER: '1'
+
   merge:
+    needs: verify
     if: >-
       github.event_name == 'pull_request_review' &&
       github.event.review.state == 'approved' &&
@@ -57,6 +80,21 @@ jobs:
           gh pr merge "${{ github.event.pull_request.number }}"
           --repo "${{ github.repository }}" --merge
           --match-head-commit "${{ github.event.pull_request.head.sha }}"
+
+  report-failure:
+    needs: [verify, merge]
+    if: ${{ failure() && github.event_name == 'pull_request_review' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Tell Jannik on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}"
+          --body "Release stopped: tests or ci-ok failed after approval, nothing was merged. Log: $RUN_URL. Fix on dev; the new commit dismisses the approval, approve again to retry."
 
   release:
     needs: merge

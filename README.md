@@ -29,9 +29,9 @@ feature branch --PR--> dev --auto PR--> main --auto--> tag YYYY.MM.V + GitHub re
 
 - **dev** is the default branch and staging. Open feature PRs against dev.
 - **CI** (`ci.yml`): syntax check, tests on Node 20/22/24/26, headless Chrome smoke test, build and zip check. `ci-ok` is the one required check.
-- **Dependabot** (`dependabot.yml`): security fixes as soon as an advisory appears, other bumps weekly on Monday (one PR for minor/patch, one for major). CI merges them into dev when green. With zero npm dependencies, this mostly bumps GitHub Actions.
+- **Dependabot** (`dependabot.yml`): security fixes as soon as an advisory appears, all other bumps in one weekly PR on Monday. CI merges them into dev when green, same as any PR into dev with the `automerge` label (for agent PRs). With zero npm dependencies, this mostly bumps GitHub Actions.
 - **Promote** (`promote.yml`): when dev has new commits, keeps one open PR dev to main.
-- **Release** (`release.yml`): when the code owner approves that PR and `ci-ok` is green, it merges, tags `YYYY.MM.V` (V counts up within the month), writes release notes from the commit subjects and publishes `toolbox-YYYY.MM.V.zip`.
+- **Release** (`release.yml`): when the code owner approves that PR, it runs the test suite and build on the approved commit. Green (and `ci-ok` green): it merges, tags `YYYY.MM.V` (V counts up within the month), writes release notes from the commit subjects and publishes `toolbox-YYYY.MM.V.zip`. Red: it comments on the PR and nothing merges.
 - Use conventional commit titles (`feat:`, `fix:`, `chore(deps):`), they become the release note sections.
 
 ## Deploy

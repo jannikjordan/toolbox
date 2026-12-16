@@ -4,6 +4,7 @@ name: CI
 # The ci-ok job is the single required check for branch rules.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [dev, main]
   workflow_dispatch:
@@ -65,14 +66,17 @@ jobs:
           [ "${{ needs.test.result }}" = success ] && [ "${{ needs.build.result }}" = success ] \
             || { echo "::error::test=${{ needs.test.result }} build=${{ needs.build.result }}"; exit 1; }
 
-  # Dependabot PRs into dev merge themselves once everything above is green.
-  dependabot-merge:
+  # PRs into dev merge themselves once everything above is green:
+  # Dependabot PRs always, other same-repo PRs when they carry the "automerge" label (agents add it).
+  # main stays protected by Jannik's approval, so dev can move fast.
+  auto-merge:
     needs: ci-ok
     if: >-
       github.event_name == 'pull_request' &&
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.base.ref == 'dev'
+      github.event.pull_request.base.ref == 'dev' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]') ||
+       contains(github.event.pull_request.labels.*.name, 'automerge'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -88,7 +92,7 @@ jobs:
 
   # A merge made with GITHUB_TOKEN starts no new workflows, so open the dev -> main PR from here.
   promote:
-    needs: dependabot-merge
+    needs: auto-merge
     uses: ./.github/workflows/promote.yml
     permissions:
       contents: read

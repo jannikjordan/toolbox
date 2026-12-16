@@ -60,6 +60,18 @@ Text in, text out? Use `ui.textIO(container, { transform })`. That gives input, 
 - Accessible by default: real buttons and labels, focus styles from tokens, keyboard works.
 - Reuse before you add. No speculative options or abstractions.
 
+## Delivery flow (automatic, phone friendly)
+
+Jannik asks for a feature from the phone; the agent takes it all the way:
+
+1. Branch from `dev`, implement, add tests, run `npm run verify`.
+2. Open a PR against `dev` with a conventional commit title and the label `automerge`.
+3. CI runs. Green: the PR squash merges into dev by itself (dev deploys to toolbox-dev.jannikjordan.de). Red: fix it on the same branch; do not ask Jannik to look until it is green or you are stuck.
+4. `promote.yml` opens or updates the PR `dev -> main`. Jannik approves it on the phone.
+5. Approval runs the tests again; green merges to main, tags `YYYY.MM.V` and publishes the release with the zip. Red comments on the PR.
+
+Leave out the `automerge` label when Jannik should review the change on dev first.
+
 ## Before you open a PR
 
 - `npm run verify` passes (syntax, tests, build).
