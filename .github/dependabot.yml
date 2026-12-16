@@ -16,6 +16,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
+    assignees: [jannikjordan]
     commit-message:
       prefix: chore(deps)
     groups:
@@ -43,6 +44,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
+    assignees: [jannikjordan]
     commit-message:
       prefix: chore(deps)
     groups:
