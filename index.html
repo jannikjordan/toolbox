@@ -4,35 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Toolbox</title>
+  <link rel="icon" href="src/ui/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="src/ui/tokens.css">
   <link rel="stylesheet" href="src/ui/base.css">
+  <link rel="stylesheet" href="src/vendor/temml/Temml-Local.css">
   <link rel="stylesheet" href="src/ui/components.css">
 </head>
 <body>
   <div class="app">
-    <div class="mobile-bar">
-      <a class="brand" href="#/"><span class="brand__mark" aria-hidden="true">{ }</span><span class="brand__name">Toolbox</span></a>
-      <button type="button" class="btn btn--secondary btn--sm" id="nav-toggle" aria-expanded="false" aria-controls="sidebar">Tools</button>
-    </div>
+    <header class="topbar">
+      <button type="button" class="icon-btn topbar__menu" id="nav-toggle" aria-label="Tools menu" aria-expanded="false" aria-controls="sidebar"></button>
+      <a class="brand topbar__brand" href="#/"><span class="brand__mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 13h18"/><path d="M10 13v2h4v-2"/></svg></span><span class="brand__name">Toolbox</span></a>
+      <button type="button" class="search" id="search-open" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K /">
+        <svg class="search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="search__label">Search tools</span>
+        <span class="kbd search__kbd" aria-hidden="true">Ctrl K</span>
+      </button>
+      <span class="topbar__spacer"></span>
+      <a class="build-badge" id="build-badge" hidden target="_blank" rel="noopener"></a>
+      <a class="icon-btn" href="https://github.com/jannikjordan/toolbox" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub"><svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg></a>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Light or dark mode"></button>
+    </header>
 
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#/"><span class="brand__mark" aria-hidden="true">{ }</span><span class="brand__name">Toolbox</span></a>
-      <label class="search">
-        <svg class="search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input class="search__input" id="tool-search" type="search" placeholder="Search tools" aria-label="Search tools" autocomplete="off">
-        <span class="kbd" aria-hidden="true">/</span>
-      </label>
       <nav class="nav" id="app-nav" aria-label="Tools"></nav>
-      <div class="sidebar__footer">
-        <span class="sidebar__links">
-          <span>Runs offline</span>
-          <a href="https://github.com/jannikjordan/toolbox" target="_blank" rel="noopener">Source on GitHub</a>
-          <a href="https://github.com/jannikjordan" target="_blank" rel="noopener">by @jannikjordan</a>
-        </span>
-        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Dark mode" aria-pressed="false">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-        </button>
-      </div>
     </aside>
 
     <main class="content" id="app-main" tabindex="-1"></main>
@@ -42,29 +37,51 @@
   <script src="src/core/registry.js"></script>
   <script src="src/core/categories.js"></script>
   <script src="src/core/storage.js"></script>
+  <script src="src/core/build-info.js"></script>
   <script src="src/ui/components.js"></script>
 
   <!-- Vendored libraries (see src/vendor/<name>/README.md). -->
+  <script src="src/vendor/lucide/icons.js"></script>
   <script src="src/vendor/sql-formatter/sql-formatter.min.js"></script>
   <script src="src/vendor/papaparse/papaparse.min.js"></script>
   <script src="src/vendor/eff-wordlist/eff-large-wordlist.js"></script>
+  <script src="src/vendor/qrcode-generator/qrcode.js"></script>
+  <script src="src/vendor/jsqr/jsQR.js"></script>
+  <script src="src/vendor/js-yaml/js-yaml.min.js"></script>
+  <script src="src/vendor/cronstrue/cronstrue.min.js"></script>
+  <script src="src/vendor/pdf-lib/pdf-lib.min.js"></script>
+  <script src="src/vendor/marked/marked.umd.js"></script>
+  <script src="src/vendor/marked-footnote/marked-footnote.umd.js"></script>
+  <script src="src/vendor/marked-alert/marked-alert.umd.js"></script>
+  <script src="src/vendor/temml/temml.min.js"></script>
+  <script src="src/vendor/dompurify/purify.min.js"></script>
+  <script src="src/vendor/turndown/turndown.browser.umd.js"></script>
+  <script src="src/vendor/turndown/turndown-plugin-gfm.js"></script>
+  <script src="src/vendor/diff/diff.min.js"></script>
+  <script src="src/vendor/js-md5/md5.min.js"></script>
 
   <script src="src/tools/case/case.js"></script>
-  <script src="src/tools/line-wrap/line-wrap.js"></script>
-  <script src="src/tools/line-tools/line-tools.js"></script>
-  <script src="src/tools/list-compare/list-compare.js"></script>
-  <script src="src/tools/base64/base64.js"></script>
-  <script src="src/tools/url/url.js"></script>
-  <script src="src/tools/md-tree/md-tree.js"></script>
-  <script src="src/tools/random-string/random-string.js"></script>
-  <script src="src/tools/passphrase/passphrase.js"></script>
+  <script src="src/tools/lines/lines.js"></script>
+  <script src="src/tools/compare/compare.js"></script>
+  <script src="src/tools/encode/encode.js"></script>
+  <script src="src/tools/timestamp/timestamp.js"></script>
+  <script src="src/tools/hash/hash.js"></script>
+  <script src="src/tools/markdown-edit/markdown-edit.js"></script>
+  <script src="src/tools/password/password.js"></script>
+  <script src="src/tools/uuid/uuid.js"></script>
+  <script src="src/tools/qr-code/qr-code.js"></script>
   <script src="src/tools/sql-format/sql-format.js"></script>
-  <script src="src/tools/json-format/json-format.js"></script>
-  <script src="src/tools/xml-format/xml-format.js"></script>
+  <script src="src/tools/format/format.js"></script>
+  <script src="src/tools/cron/cron.js"></script>
   <script src="src/tools/csv-edit/csv-edit.js"></script>
-  <script src="src/tools/csv-sql/csv-sql.js"></script>
+  <script src="src/tools/data-convert/data-convert.js"></script>
   <script src="src/tools/subnet/subnet.js"></script>
+  <script src="src/tools/mail-headers/mail-headers.js"></script>
+  <script src="src/tools/dns-lookup/dns-lookup.js"></script>
+  <script src="src/tools/image-resize/image-resize.js"></script>
+  <script src="src/tools/pdf-pages/pdf-pages.js"></script>
 
+  <script src="src/core/palette.js"></script>
   <script src="src/core/app.js"></script>
 </body>
 </html>

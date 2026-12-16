@@ -56,6 +56,7 @@ jobs:
       contents: write
       pull-requests: write
       checks: read
+      actions: read # list CI runs on the approved commit before merging
     steps:
       - name: Wait for ci-ok on the approved commit
         env:
@@ -64,6 +65,11 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for i in $(seq 1 60); do
+            # A CI run still going on this commit (e.g. one approved together with the PR) will
+            # post a new ci-ok later; merging before it finishes is refused by the ruleset.
+            active=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" \
+              --jq '[.workflow_runs[] | select(.name == "CI" and .status != "completed" and .status != "action_required")] | length')
+            if [ "$active" != 0 ]; then echo "CI still running on $SHA ($i/60)..."; sleep 30; continue; fi
             runs=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=ci-ok&per_page=100" \
               --jq '[.check_runs[]] | sort_by(.started_at)')
             pending=$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')
@@ -80,10 +86,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # dev -> main keeps a merge commit so both branches share history; Dependabot PRs squash.
           METHOD: ${{ github.event.pull_request.head.ref == 'dev' && '--merge' || '--squash' }}
-        run: >-
-          gh pr merge "${{ github.event.pull_request.number }}"
-          --repo "${{ github.repository }}" "$METHOD"
-          --match-head-commit "${{ github.event.pull_request.head.sha }}"
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        # Branch rules can lag a few seconds behind a fresh check; retry before giving up.
+        run: |
+          for i in 1 2 3 4 5; do
+            gh pr merge "$PR" --repo "$REPO" "$METHOD" --match-head-commit "$SHA" && exit 0
+            [ "$(gh api "repos/$REPO/pulls/$PR" --jq .merged)" = true ] && exit 0
+            echo "Merge refused, retry $i/5 in 20s..."; sleep 20
+          done
+          exit 1
       - name: Delete the merged Dependabot branch
         if: github.event.pull_request.head.ref != 'dev'
         env:

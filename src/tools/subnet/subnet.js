@@ -218,9 +218,10 @@
     id: 'subnet',
     name: 'Subnet calculator',
     title: 'IPv4 and IPv6 subnet calculator',
-    category: 'network',
-    description: 'Network, broadcast, host range, mask and wildcard for IPv4 and IPv6, and a split into smaller subnets.',
-    keywords: ['subnet', 'cidr', 'ip', 'ipv4', 'ipv6', 'netmask', 'wildcard', 'broadcast', 'network', 'prefix'],
+    category: 'it',
+    icon: 'network',
+    description: 'Work out the network, hosts and mask of an IP range.',
+    keywords: ['subnet', 'cidr', 'ip', 'ipv4', 'ipv6', 'netmask', 'wildcard', 'broadcast', 'network', 'prefix', 'subnetz', 'netzwerk', 'netzmaske'],
     logic: { calculate: calculate, parseV6: parseV6, v6: v6 },
     render: function (container, ui) {
       var h = ui.h;

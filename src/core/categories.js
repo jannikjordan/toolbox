@@ -1,17 +1,16 @@
 /*
  * The one place where sidebar categories are defined. Tools refer to a category
  * by its id only, so a display name can change here without touching any tool.
- * The order here is the order in the sidebar.
+ * The order here is the order in the sidebar. icon is a Lucide name from src/vendor/lucide/icons.js.
  */
 (function (global) {
   'use strict';
 
   global.Toolbox.defineCategories([
-    { id: 'text', name: 'Text' },
-    { id: 'encoding', name: 'Encoding' },
-    { id: 'code', name: 'Code' },
-    { id: 'data', name: 'Data' },
-    { id: 'network', name: 'Network' },
-    { id: 'generators', name: 'Generators' }
+    { id: 'text', name: 'Text', icon: 'type' },
+    { id: 'files', name: 'Files and images', icon: 'image' },
+    { id: 'generators', name: 'Passwords and codes', icon: 'key-round' },
+    { id: 'data', name: 'Spreadsheets and data', icon: 'table' },
+    { id: 'it', name: 'For IT', icon: 'code-xml' }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -470,9 +470,10 @@
     id: 'sql-format',
     name: 'SQL formatter',
     title: 'Format SQL',
-    category: 'code',
-    description: 'Format T-SQL in your own style, compact, all left, the common standard, or squeeze it into one line.',
-    keywords: ['sql', 'tsql', 't-sql', 'mssql', 'query', 'beautify', 'pretty', 'minify', 'one line'],
+    category: 'it',
+    icon: 'database',
+    description: 'Make SQL queries readable in the style you like.',
+    keywords: ['sql', 'tsql', 't-sql', 'mssql', 'query', 'beautify', 'pretty', 'minify', 'one line', 'format', 'formatieren'],
     logic: { format: format, tokenize: tokenize, styles: STYLES },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
@@ -504,6 +505,7 @@
       var upper = ui.checkbox({ label: 'Uppercase keywords', checked: opts.keywordCase === 'upper', onChange: function (value) { set('keywordCase', value ? 'upper' : 'keep'); } });
       io = ui.textIO(container, {
         placeholder: 'Paste SQL',
+        example: "select c.id, c.name, count(o.id) as orders from customers c left join orders o on o.customer_id = c.id where c.active = 1 group by c.id, c.name order by orders desc",
         noWrap: true,
         controls: [mode.el, indent.el, upper.el],
         transform: function (text) {

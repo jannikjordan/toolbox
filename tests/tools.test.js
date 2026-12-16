@@ -19,7 +19,7 @@ test('case converter', () => {
 });
 
 test('base64 round trip with UTF-8 and URL-safe', () => {
-  const { encode, decode } = logic('base64');
+  const { base64Encode: encode, base64Decode: decode } = logic('encode');
   assert.equal(encode('Hello'), 'SGVsbG8=');
   assert.equal(decode('SGVsbG8='), 'Hello');
   assert.equal(decode('SGVsbG8'), 'Hello');
@@ -31,7 +31,7 @@ test('base64 round trip with UTF-8 and URL-safe', () => {
 });
 
 test('url encode and decode', () => {
-  const { encode, decode } = logic('url');
+  const { urlEncode: encode, urlDecode: decode } = logic('encode');
   assert.equal(encode('a b&c=d'), 'a%20b%26c%3Dd');
   assert.equal(encode('https://x.de/a b?q=1', 'full'), 'https://x.de/a%20b?q=1');
   assert.equal(decode('a+b%20c', true), 'a b c');
@@ -40,7 +40,7 @@ test('url encode and decode', () => {
 });
 
 test('random string uses only the pool and the right length', () => {
-  const { buildPool, generate, entropyBits } = logic('random-string');
+  const { buildPool, generate, entropyBits } = logic('password');
   const pool = buildPool({ digits: true });
   assert.equal(pool, '0123456789');
   const value = generate(pool, 64);
@@ -52,7 +52,7 @@ test('random string uses only the pool and the right length', () => {
 });
 
 test('random string rejects biased values', () => {
-  const { generate } = logic('random-string');
+  const { generate } = logic('password');
   let call = 0;
   // First value is above the unbiased limit for a pool of 3 and must be skipped.
   const fake = (arr) => { arr.fill(call++ === 0 ? 0xffffffff : 4); arr[1] = 5; return arr; };
@@ -61,7 +61,7 @@ test('random string rejects biased values', () => {
 });
 
 test('markdown tree', () => {
-  const { toTree, smartEnter, indentLine } = logic('md-tree');
+  const { toTree, smartEnter, indentLine } = logic('markdown-edit');
   const input = ['+ root', '    + src', '        + a.js', '    + README.md'].join('\n');
   assert.equal(toTree(input, 'unicode'), ['root', '├── src', '│   └── a.js', '└── README.md'].join('\n'));
   assert.equal(toTree(input, 'ascii'), ['root', '|-- src', '|   \\-- a.js', '\\-- README.md'].join('\n'));
@@ -72,7 +72,7 @@ test('markdown tree', () => {
 });
 
 test('line wrapper', () => {
-  const { wrap, preset } = logic('line-wrap');
+  const { wrap, preset } = logic('lines');
   const ids = '252\n264\n\n 266 \r\n269\n';
   assert.equal(wrap(ids, preset('sql-in')), "('252', '264', '266', '269')");
   assert.equal(wrap(ids, preset('sql-num')), '(252, 264, 266, 269)');
@@ -86,7 +86,7 @@ test('line wrapper', () => {
 });
 
 test('json formatter', () => {
-  const { format, findError } = logic('json-format');
+  const { jsonFormat: format, findError } = logic('format');
   assert.equal(format('{"b":1,"a":[1,2]}'), '{\n  "b": 1,\n  "a": [\n    1,\n    2\n  ]\n}');
   assert.equal(format('{"b":1,"a":2}', { sortKeys: true, minify: true }), '{"a":2,"b":1}');
   assert.equal(format('{ "a" : { "z": 1, "y": 2 } }', { sortKeys: true, minify: true }), '{"a":{"y":2,"z":1}}');
@@ -99,8 +99,16 @@ test('json formatter', () => {
   assert.equal(findError('{"ok": [true, null, -1.5e3, "\\u00e4"]}'), null);
 });
 
+test('format detects JSON or XML', () => {
+  const { detect } = logic('format');
+  assert.equal(detect('  <a/>'), 'xml');
+  assert.equal(detect('\uFEFF<?xml version="1.0"?><a/>'), 'xml');
+  assert.equal(detect('{"a":1}'), 'json');
+  assert.equal(detect('[1]'), 'json');
+});
+
 test('xml formatter', () => {
-  const { format } = logic('xml-format');
+  const { xmlFormat: format } = logic('format');
   const xml = '<?xml version="1.0"?><!-- c --><root a = "1"  b="x y"><item id="1">Hello</item><empty/><e></e><note><![CDATA[a<b]]></note></root>';
   assert.equal(format(xml), [
     '<?xml version="1.0"?>', '<!-- c -->', '<root a="1" b="x y">', '  <item id="1">Hello</item>', '  <empty />',
@@ -117,7 +125,7 @@ test('xml formatter', () => {
 });
 
 test('line tools', () => {
-  const { apply } = logic('line-tools');
+  const { apply } = logic('lines');
   const text = ' b \n10\n\na\n2\nb\nA\n';
   assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true }).text, 'b\n10\na\n2\nA');
   assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true, sort: 'asc', numeric: true }).text, '2\n10\na\nA\nb');
@@ -128,7 +136,7 @@ test('line tools', () => {
 });
 
 test('compare lists', () => {
-  const { compareLists } = logic('list-compare');
+  const { compareLists } = logic('compare');
   const r = compareLists('252\n264\n266\n264', ' 266\n268\n252');
   assert.deepEqual(r, { onlyA: ['264'], onlyB: ['268'], both: ['252', '266'] });
   assert.deepEqual(compareLists('Kiel', 'kiel', { ignoreCase: true }).both, ['Kiel']);
@@ -137,7 +145,7 @@ test('compare lists', () => {
 
 test('passphrase generator', () => {
   globalThis.ToolboxWordlists = { effLarge: require('../src/vendor/eff-wordlist/eff-large-wordlist.js') };
-  const { generate, entropyBits, randomIndex } = logic('passphrase');
+  const { passphrase: generate, passphraseBits: entropyBits, randomIndex } = logic('password');
   assert.equal(globalThis.ToolboxWordlists.effLarge.length, 7776);
   const phrase = generate({ words: 5, separator: 'dash', capitalize: true, number: false });
   const parts = phrase.split('-');

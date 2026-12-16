@@ -40,13 +40,49 @@
     }
   }
 
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  /*
+   * Lucide icon as an inline <svg> (src/vendor/lucide/icons.js). Built with createElementNS, not
+   * innerHTML, and decorative (aria-hidden): the text next to it carries the meaning.
+   * An unknown name falls back to "wrench" so a typo never breaks a page.
+   */
+  function icon(name, extraClass) {
+    var set = global.LucideIcons || {};
+    var nodes = set[name] || set.wrench || [];
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    var attrs = {
+      class: 'icon' + (extraClass ? ' ' + extraClass : ''), viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false'
+    };
+    Object.keys(attrs).forEach(function (key) { svg.setAttribute(key, attrs[key]); });
+    nodes.forEach(function (node) {
+      var child = document.createElementNS(SVG_NS, node[0]);
+      Object.keys(node[1]).forEach(function (key) { child.setAttribute(key, node[1][key]); });
+      svg.appendChild(child);
+    });
+    return svg;
+  }
+
+  /* opts.icon puts a Lucide icon in front of the label. */
   function button(opts) {
     return h('button', {
       type: 'button',
       class: 'btn btn--' + (opts.variant || 'secondary') + (opts.size ? ' btn--' + opts.size : ''),
       onClick: opts.onClick,
       'aria-label': opts.ariaLabel || null
-    }, opts.label);
+    }, [opts.icon ? icon(opts.icon) : null, opts.label]);
+  }
+
+  /*
+   * Square button with only an icon (or a short glyph like "B" via text + textClass); label is read out
+   * and shown as a tooltip. toggle: true adds aria-pressed so the button can show an on state.
+   */
+  function iconButton(opts) {
+    return h('button', {
+      type: 'button', class: 'icon-btn' + (opts.size ? ' icon-btn--' + opts.size : ''),
+      'aria-label': opts.label, title: opts.title || opts.label, 'aria-pressed': opts.toggle ? 'false' : null, onClick: opts.onClick
+    }, opts.text ? h('span', { class: 'icon-btn__text' + (opts.textClass ? ' ' + opts.textClass : '') }, opts.text) : icon(opts.icon));
   }
 
   /* Copies the result of getText() and flashes "Copied". */
@@ -132,12 +168,22 @@
   function textField(opts) {
     var id = nextId('field');
     var input = h('input', {
-      id: id, type: 'text', class: 'input', spellcheck: 'false', autocomplete: 'off',
+      id: id, type: opts.type || 'text', class: 'input', spellcheck: 'false', autocomplete: 'off',
       value: opts.value || '', placeholder: opts.placeholder || null,
       onInput: function () { if (opts.onInput) opts.onInput(input.value); }
     });
     var el = h('div', { class: 'field' }, [h('label', { class: 'field__label', for: id }, opts.label), input]);
     return { el: el, input: input, value: function () { return input.value; }, set: function (value) { input.value = value; } };
+  }
+
+  /* Native select with a label. options: [{ value, label }]. */
+  function select(opts) {
+    var id = nextId('select');
+    var input = h('select', { id: id, class: 'input select', onChange: function () { if (opts.onChange) opts.onChange(input.value); } },
+      opts.options.map(function (o) { return h('option', { value: o.value }, o.label); }));
+    input.value = opts.value;
+    var el = h('div', { class: 'field' }, [h('label', { class: 'field__label', for: id }, opts.label), input]);
+    return { el: el, input: input, value: function () { return input.value; }, set: function (v) { input.value = v; } };
   }
 
   function fieldGrid(children) {
@@ -159,9 +205,10 @@
     return h('span', { class: 'file-button' }, [btn, input]);
   }
 
-  /* Save text as a file without a server: a Blob URL on a temporary link. */
-  function download(filename, text, mime) {
-    var url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+  /* Save text or a Blob as a file without a server: a Blob URL on a temporary link. */
+  function download(filename, data, mime) {
+    var blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
     var link = h('a', { href: url, download: filename, class: 'visually-hidden' });
     document.body.appendChild(link);
     link.click();
@@ -170,24 +217,133 @@
   }
 
   /*
+   * Prints only a copy of node (for "Save as PDF" in the browser's print dialog). The copy sits in a
+   * .print-root that print CSS shows alone; the page title becomes the suggested file name.
+   */
+  function printNode(node, title) {
+    var root = h('div', { class: 'print-root' }, node.cloneNode(true));
+    var oldTitle = document.title;
+    document.body.appendChild(root);
+    document.documentElement.classList.add('is-printing');
+    if (title) document.title = title;
+    var done = false;
+    function cleanup() {
+      if (done) return;
+      done = true;
+      root.remove();
+      document.documentElement.classList.remove('is-printing');
+      document.title = oldTitle;
+      global.removeEventListener('afterprint', cleanup);
+    }
+    global.addEventListener('afterprint', cleanup);
+    global.print();
+    setTimeout(cleanup, 1000); // print() returns after the dialog in Chrome; afterprint covers Safari
+  }
+
+  /*
+   * Area that takes a file by drop, click (file picker) or paste (Ctrl+V / Cmd+V anywhere on the page).
+   * opts: label, hint, accept (for example 'image/*'), multiple, onFile(file), onError(message).
+   * Returns { el, destroy }; call destroy() when the tool unmounts to drop the page-wide paste listener.
+   */
+  function dropZone(opts) {
+    var accept = opts.accept || '';
+    var input = h('input', { type: 'file', class: 'visually-hidden', accept: accept || null, multiple: !!opts.multiple, tabindex: '-1', 'aria-hidden': 'true' });
+    var zone = h('div', {
+      class: 'drop-zone', tabindex: '0', role: 'button',
+      'aria-label': (opts.label || 'Drop a file') + '. Press Enter to pick a file, or paste with Ctrl+V.'
+    }, [
+      h('span', { class: 'drop-zone__label' }, opts.label || 'Drop a file here'),
+      h('span', { class: 'drop-zone__hint' }, opts.hint || 'or paste with Ctrl+V / Cmd+V, or click to pick one'),
+      input
+    ]);
+
+    function matches(file) {
+      if (!accept) return true;
+      return accept.split(',').some(function (rule) {
+        rule = rule.trim();
+        if (rule.slice(-2) === '/*') return file.type.indexOf(rule.slice(0, -1)) === 0;
+        if (rule.charAt(0) === '.') return file.name.toLowerCase().slice(-rule.length) === rule.toLowerCase();
+        return file.type === rule;
+      });
+    }
+
+    /* multiple: every matching file goes to onFile in order; otherwise only the first. */
+    function take(files) {
+      var found = Array.prototype.filter.call(files || [], matches);
+      if (!found.length) {
+        if (opts.onError) opts.onError('That is not a supported file.');
+        return;
+      }
+      (opts.multiple ? found : found.slice(0, 1)).forEach(function (file) { opts.onFile(file); });
+    }
+
+    function onPaste(e) {
+      var files = e.clipboardData && e.clipboardData.files;
+      var file = files && Array.prototype.filter.call(files, matches)[0];
+      if (file) {
+        e.preventDefault();
+        opts.onFile(file);
+      } else if (document.activeElement === zone && opts.onError) {
+        opts.onError('The clipboard holds no supported file.');
+      }
+    }
+
+    input.addEventListener('change', function () { take(input.files); input.value = ''; });
+    zone.addEventListener('click', function () { input.click(); });
+    zone.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+    });
+    zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('is-dragover'); });
+    zone.addEventListener('dragleave', function () { zone.classList.remove('is-dragover'); });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.classList.remove('is-dragover');
+      take(e.dataTransfer && e.dataTransfer.files);
+    });
+    document.addEventListener('paste', onPaste);
+    return { el: zone, destroy: function () { document.removeEventListener('paste', onPaste); } };
+  }
+
+  /*
    * Editable table. rows is an array of arrays of strings and is changed in place.
-   * opts: header (first row is a header), maxRows (render limit), onChange(), onSort(col), onDeleteRow(r), onDeleteCol(c).
+   * opts: header (first row is a header), maxRows (render limit), flush (no own border, for use inside a panel),
+   * onChange(), onSort(col), onDeleteRow(r), onDeleteCol(c), onAddRow() (optional: Enter on the last row adds one).
    */
   function editGrid(opts) {
-    var wrap = h('div', { class: 'grid-table-wrap' });
+    var wrap = h('div', { class: 'grid-table-wrap' + (opts.flush ? ' grid-table-wrap--flush' : '') });
 
     function cellInput(r, c, value, label) {
       return h('input', {
         type: 'text', class: 'grid-table__input', value: value, spellcheck: 'false', 'aria-label': label,
+        'data-row': String(r), 'data-col': String(c),
         onInput: function (e) {
           opts.rows[r][c] = e.target.value;
           if (opts.onChange) opts.onChange();
+        },
+        onKeydown: function (e) {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault();
+          moveDown(r, c);
         }
       });
     }
 
-    function iconButton(label, text, onClick) {
-      return h('button', { type: 'button', class: 'grid-table__btn', 'aria-label': label, title: label, onClick: onClick }, text);
+    /* Enter goes to the same column one row down, like a spreadsheet; on the last row it adds one (if onAddRow is set). */
+    function moveDown(r, c) {
+      if (r + 1 >= opts.rows.length) {
+        if (!opts.onAddRow) return;
+        opts.onAddRow();
+      }
+      focusCell(r + 1, c);
+    }
+
+    function focusCell(r, c) {
+      var input = wrap.querySelector('[data-row="' + r + '"][data-col="' + c + '"]');
+      if (input) input.focus();
+    }
+
+    function iconButton(label, name, onClick) {
+      return h('button', { type: 'button', class: 'grid-table__btn', 'aria-label': label, title: label, onClick: onClick }, icon(name));
     }
 
     function render() {
@@ -198,8 +354,8 @@
       var controls = h('tr', { class: 'grid-table__controls' }, [h('th', { class: 'grid-table__corner' })].concat(
         range(cols).map(function (c) {
           return h('th', {}, [
-            iconButton('Sort by column ' + (c + 1), '\u21C5', function () { opts.onSort(c); }),
-            iconButton('Delete column ' + (c + 1), '\u00D7', function () { opts.onDeleteCol(c); })
+            iconButton('Sort by column ' + (c + 1), 'arrow-up-down', function () { opts.onSort(c); }),
+            iconButton('Delete column ' + (c + 1), 'x', function () { opts.onDeleteCol(c); })
           ]);
         })
       ));
@@ -209,7 +365,7 @@
         body.push(h('tr', { class: isHeader ? 'grid-table__head' : null }, [
           h('th', { class: 'grid-table__rownum' }, [
             isHeader ? h('span', { class: 'muted' }, 'Head') : h('span', {}, String(r - start + 1)),
-            iconButton('Delete row ' + (r + 1), '\u00D7', (function (row) { return function () { opts.onDeleteRow(row); }; })(r))
+            iconButton('Delete row ' + (r + 1), 'x', (function (row) { return function () { opts.onDeleteRow(row); }; })(r))
           ])
         ].concat(range(cols).map(function (c) {
           return h('td', {}, cellInput(r, c, rows[r][c] === undefined ? '' : rows[r][c], 'Row ' + (r + 1) + ', column ' + (c + 1)));
@@ -226,7 +382,57 @@
     }
 
     render();
-    return { el: wrap, render: render };
+    return { el: wrap, render: render, focusCell: focusCell };
+  }
+
+  /*
+   * Masonry: whole boxes in equal-width columns, never split. Boxes are spread so the tallest column is
+   * as short as it can easily be (biggest box first, each into the shortest column), then every column
+   * keeps the boxes in their original order and the columns are ordered by their first box, so reading
+   * order stays close to the given order.
+   * items: [{ el, weight }], weight = rough height (for example the number of rows inside).
+   * opts: minWidth (px, default 240), gap (px, default 16). Returns { el, layout() }; call layout() after
+   * the element is in the page and whenever its width changes.
+   */
+  function masonry(items, opts) {
+    opts = opts || {};
+    var minWidth = opts.minWidth || 240;
+    var gap = opts.gap || 16;
+    var el = h('div', { class: 'masonry' });
+    var lastCount = 0;
+
+    function columnsFor(width) {
+      return Math.max(1, Math.min(items.length, Math.floor((width + gap) / (minWidth + gap))));
+    }
+
+    function layout() {
+      var count = columnsFor(el.clientWidth);
+      if (count === lastCount) return;
+      lastCount = count;
+      var heights = [];
+      var groups = [];
+      for (var i = 0; i < count; i++) { heights.push(0); groups.push([]); }
+      items.map(function (item, index) { return { item: item, index: index }; })
+        .sort(function (a, b) { return b.item.weight - a.item.weight || a.index - b.index; })
+        .forEach(function (entry) {
+          var best = heights.indexOf(Math.min.apply(null, heights));
+          groups[best].push(entry);
+          heights[best] += entry.item.weight;
+        });
+      var cols = groups
+        .map(function (group) { return group.sort(function (a, b) { return a.index - b.index; }); })
+        .sort(function (a, b) { return (a.length ? a[0].index : Infinity) - (b.length ? b[0].index : Infinity); })
+        .map(function (group) { return h('div', { class: 'masonry__col' }, group.map(function (entry) { return entry.item.el; })); });
+      el.textContent = '';
+      cols.forEach(function (col) { el.appendChild(col); });
+    }
+
+    return { el: el, layout: layout, columns: function () { return lastCount; } };
+  }
+
+  /* Placeholder for an area with nothing in it yet: a short hint and optional actions. Returns the element. */
+  function emptyState(opts) {
+    return h('div', { class: 'empty-state' }, [h('p', { class: 'empty-state__text' }, opts.text), opts.actions || null]);
   }
 
   /* Label and value pairs, each value with its own Copy button. rows: [{ label, value }]. */
@@ -283,18 +489,30 @@
     return h('span', { class: 'badge' + (tone ? ' badge--' + tone : '') }, text);
   }
 
+  /* "Try an example" for an empty tool; the tool fills in sample input and hides it once there is text. */
+  function exampleBtn(onClick) {
+    return button({ label: 'Try an example', icon: 'sparkles', variant: 'ghost', size: 'sm', onClick: onClick });
+  }
+
   /*
    * Standard "text in, text out" layout used by most text tools.
    * transform(text) returns { ok: true, value } or { ok: false, error }. noWrap: true for code (no soft wrap).
+   * example: a sample input (or a function returning one) behind a "Try an example" button, shown while
+   * the input is empty, so a first-time visitor sees what the tool does without knowing what to paste.
    * Returns { input, output, update } so tools can add controls that re-run it.
    */
   function textIO(container, opts) {
     var inputId = nextId('in');
     var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, noWrap: opts.noWrap, onInput: update });
-    var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap });
+    var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap, placeholder: opts.outputPlaceholder || 'The result appears here' });
+    var exampleButton = opts.example ? exampleBtn(function () {
+      input.value = typeof opts.example === 'function' ? opts.example() : opts.example;
+      update();
+      input.focus();
+    }) : null;
     var inPanel = panel({
       title: opts.inputLabel || 'Input', labelFor: inputId, fill: true, body: input,
-      actions: button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })
+      actions: [exampleButton, button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })]
     });
     var outPanel = panel({
       title: opts.outputLabel || 'Output', fill: true, body: output,
@@ -306,6 +524,7 @@
       output.value = result.ok ? result.value : result.error;
       output.classList.toggle('is-error', !result.ok);
       inPanel.setMeta(input.value.length + ' chars');
+      if (exampleButton) exampleButton.hidden = input.value.length > 0;
       outPanel.setMeta(result.ok ? result.value.length + ' chars' : '');
     }
 
@@ -317,9 +536,9 @@
   }
 
   global.Toolbox.ui = {
-    h: h, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
+    h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, editGrid: editGrid, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
-    grid: grid, stack: stack, badge: badge, textIO: textIO
+    download: download, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

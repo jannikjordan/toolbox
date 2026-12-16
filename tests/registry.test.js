@@ -48,8 +48,21 @@ test('no inline styles in source', () => {
   }
 });
 
-test('README lists every tool', () => {
-  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  const line = readme.split('\n').find((l) => l.startsWith('**Tools:**')) || '';
-  for (const tool of Toolbox.list()) assert.ok(line.includes(tool.name), tool.name + ' missing in README **Tools:** line');
+test('README tool table matches the tool files (run npm run readme)', () => {
+  const { generate, stale } = require('../scripts/readme');
+  assert.deepEqual(stale(generate()), []);
+});
+
+test('every text in, text out tool offers an example', () => {
+  for (const file of toolFiles()) {
+    const src = fs.readFileSync(file, 'utf8');
+    if (src.includes('ui.textIO(')) assert.match(src, /\bexample: /, path.basename(file) + ' uses textIO without an example');
+  }
+});
+
+test('every tool description is one short sentence (palette and start page show it in one line)', () => {
+  for (const tool of Toolbox.list()) {
+    assert.ok(tool.description.length <= 72, tool.id + ' description is ' + tool.description.length + ' characters, keep it at 72 or less');
+    assert.match(tool.description, /^[A-Z][^.]*\.$/, tool.id + ' description should be one sentence ending with a period');
+  }
 });

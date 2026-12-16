@@ -21,6 +21,9 @@ Everything runs client-side. No server, no tracking, no network calls.
 3. **No inline styles.** No `style=""` in HTML, no `el.style.x` in JS (a test enforces this). Use classes from `src/ui/`.
 4. **Central UI.** Build tool UIs with `Toolbox.ui` helpers (`src/ui/components.js`). If a component is missing, add it there with its CSS in `components.css`, not inside a tool.
 5. **Privacy.** Data never leaves the browser. No analytics, no external requests.
+   - Exception (agreed with Jannik): a tool whose job is a network lookup (for example DNS) may call a public API.
+     It must declare `online: ['host', ...]` in `Toolbox.register`, send only on a user action, and every host must be
+     in `connect-src` in `_headers`. The page then shows a "Needs internet" note. Tests check all of this.
 
 ## Layout
 
@@ -30,14 +33,18 @@ _headers                 security headers for Cloudflare Pages
 src/core/registry.js     Toolbox.register / get / list / groups / category
 src/core/categories.js   the only list of sidebar categories (id, name, order)
 src/core/storage.js      localStorage wrapper (falls back to memory)
-src/core/app.js          sidebar, search, hash router (#/tool-id), theme
+src/core/palette.js      command palette (search popup: /, Ctrl+K / Cmd+K, recents)
+src/core/build-info.js   which build this is ("local" in the source; scripts/build.js writes the real one)
+src/core/app.js          header bar, sidebar, hash router (#/tool-id), theme, build badge
 src/ui/tokens.css        design tokens: colors, spacing, fonts (light + dark)
 src/ui/base.css          reset, shell, page layout
 src/ui/components.css    one block per component
 src/ui/components.js     Toolbox.ui: h, button, copyButton, segmented, checkbox, slider, textarea, panel, textIO, ...
 src/tools/<id>/<id>.js   one folder per tool
 tests/                   node:test, loads the same files the browser loads
-scripts/                 check.js (syntax), build.js (copy to dist/), release.js (version + notes)
+scripts/                 check.js (syntax), build.js (copy to dist/), release.js (version + notes),
+                         readme.js (README tool table), screenshot.js (docs/screenshot.png)
+docs/                    README banner, screenshot, generated tool icons
 .github/                 CI, Dependabot, promote and release workflows, CODEOWNERS
 ```
 
@@ -45,12 +52,14 @@ scripts/                 check.js (syntax), build.js (copy to dist/), release.js
 
 1. Create `src/tools/<id>/<id>.js` (id is kebab-case). Copy the shape of an existing tool, for example `base64`.
 2. Keep pure logic in plain functions and expose them as `logic`. Put DOM code only in `render(container, ui)`.
-3. Call `Toolbox.register({ id, name, category, description, keywords, logic, render })`. `category` is an id from `src/core/categories.js`; add a new category there, never a display name in the tool. `render` may return a cleanup function.
-4. Add one `<script>` line in `index.html` in the tools block and the tool name to the `**Tools:**` line in README.md. Tests fail if you forget either.
+3. Call `Toolbox.register({ id, name, category, icon, description, keywords, logic, render })`. `category` is an id from `src/core/categories.js`; add a new category there, never a display name in the tool. `icon` is a Lucide name from `src/vendor/lucide/icons.js` (browse lucide.dev/icons; add a missing one from the same version, no emojis). `render` may return a cleanup function. `description` is one plain sentence of at most 72 characters that a non-technical person understands (what it does, not a feature list); a test enforces the length.
+4. Add one `<script>` line in `index.html` in the tools block, then run `npm run readme` (regenerates the README tool table and `docs/icons/`). Tests fail if you forget either.
 5. Add tests for `logic` in `tests/tools.test.js` (or a new `tests/<id>.test.js`).
 6. Run `npm run verify` and open `index.html` from disk to check it.
 
 Text in, text out? Use `ui.textIO(container, { transform })`. That gives input, output, counters, Clear and Copy for free.
+
+Layout: the app is one window high on desktop; only the sidebar scrolls. Put side-by-side panels in `ui.grid` (`.grid-2`/`.grid-3`): they fill the height that is left and always have the same height. Use `panel({ fill: true })` for editors. Never set heights in a tool. A browser test fails if any page scrolls or panels in a row differ in height at 1280x720, 1366x768 or 1920x1080.
 
 ## Code style
 
@@ -77,7 +86,7 @@ Leave out the `automerge` label when Jannik should review the change on dev firs
 
 - `npm run verify` passes (syntax, tests, build).
 - Opened `index.html` via file:// and tried the tool in light and dark mode.
-- Screenshot in the PR for UI changes.
+- Screenshot in the PR for UI changes. If the start page changed visibly, run `npm run screenshot` and commit `docs/screenshot.png`.
 - One topic per PR. Conventional commit style titles (`feat: add uuid tool`, `fix: ...`).
 
 ## Rules for agents
