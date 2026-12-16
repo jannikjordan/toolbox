@@ -47,6 +47,8 @@ code, pre, textarea { font-family: var(--font-mono); }
   height: 100vh;
   overflow-y: auto;
 }
+/* With many tools the sidebar scrolls; without this its children would shrink instead. */
+.sidebar > * { flex-shrink: 0; }
 
 .brand {
   display: flex;

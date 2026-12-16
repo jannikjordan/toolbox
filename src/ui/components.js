@@ -229,6 +229,16 @@
     return { el: wrap, render: render };
   }
 
+  /* Label and value pairs, each value with its own Copy button. rows: [{ label, value }]. */
+  function keyValue(rows) {
+    return h('dl', { class: 'kv' }, rows.map(function (row) {
+      return h('div', { class: 'kv__row' }, [
+        h('dt', { class: 'kv__label' }, row.label),
+        h('dd', { class: 'kv__value' }, [h('code', {}, row.value), copyButton(function () { return row.value; }, { variant: 'ghost' })])
+      ]);
+    }));
+  }
+
   function textarea(opts) {
     return h('textarea', {
       id: opts.id || nextId('text'),
@@ -309,7 +319,7 @@
   global.Toolbox.ui = {
     h: h, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, editGrid: editGrid, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, editGrid: editGrid, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, textIO: textIO
   };
 })(window);
