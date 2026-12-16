@@ -12,6 +12,7 @@
     { id: 'code', name: 'Code' },
     { id: 'data', name: 'Data' },
     { id: 'network', name: 'Network' },
+    { id: 'files', name: 'Images & files' },
     { id: 'generators', name: 'Generators' }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);
