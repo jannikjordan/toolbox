@@ -505,6 +505,7 @@
       var upper = ui.checkbox({ label: 'Uppercase keywords', checked: opts.keywordCase === 'upper', onChange: function (value) { set('keywordCase', value ? 'upper' : 'keep'); } });
       io = ui.textIO(container, {
         placeholder: 'Paste SQL',
+        example: "select c.id, c.name, count(o.id) as orders from customers c left join orders o on o.customer_id = c.id where c.active = 1 group by c.id, c.name order by orders desc",
         noWrap: true,
         controls: [mode.el, indent.el, upper.el],
         transform: function (text) {

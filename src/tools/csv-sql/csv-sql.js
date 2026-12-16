@@ -161,6 +161,7 @@
       ]));
       io = ui.textIO(container, {
         placeholder: 'Paste rows from Excel or CSV',
+        example: 'id;name;city\n1;Anna;Kiel\n2;Ben;Hamburg\n3;Clara;Berlin',
         noWrap: true,
         transform: function (text) {
           try {

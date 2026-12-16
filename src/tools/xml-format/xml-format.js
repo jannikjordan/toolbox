@@ -146,6 +146,7 @@
       });
       io = ui.textIO(container, {
         placeholder: 'Paste XML',
+        example: '<order id="42"><customer>Anna</customer><items><item qty="2">Coffee</item><item qty="1">Cake</item></items></order>',
         noWrap: true,
         controls: [mode.el, indent.el],
         transform: function (text) {

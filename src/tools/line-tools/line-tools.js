@@ -92,6 +92,7 @@
       ]));
       io = ui.textIO(container, {
         placeholder: 'One item per line',
+        example: '  banana\napple\n\ncherry\napple\nbanana  \ndate',
         noWrap: true,
         transform: function (text) {
           var result = apply(text, opts);

@@ -66,6 +66,7 @@
       });
       io = ui.textIO(container, {
         placeholder: 'Type or paste text',
+        example: 'the quick brown fox jumps over the lazy dog',
         controls: [picker.el],
         transform: function (text) { return { ok: true, value: convert(text, mode) }; }
       });

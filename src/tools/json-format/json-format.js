@@ -145,6 +145,7 @@
       var sort = ui.checkbox({ label: 'Sort keys', checked: opts.sortKeys, onChange: function (value) { set('sortKeys', value); } });
       io = ui.textIO(container, {
         placeholder: 'Paste JSON',
+        example: '{"name":"Toolbox","tools":["json","sql","qr"],"offline":true,"version":{"major":1,"minor":4}}',
         noWrap: true,
         controls: [mode.el, indent.el, sort.el],
         transform: function (text) {
