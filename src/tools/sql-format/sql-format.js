@@ -433,15 +433,15 @@
   /* ---------- Public ---------- */
 
   var INDENTS = { tab: '\t', '2': '  ', '4': '    ' };
-  var STYLES = ['mine', 'compact', 'left', 'standard', 'one'];
+  var STYLES = ['structured', 'compact', 'left', 'standard', 'one'];
 
   /*
-   * Styles: mine (house style), compact (one line per clause), left (house style without indent),
+   * Styles: structured (house style), compact (one line per clause), left (house style without indent),
    * standard (the sql-formatter library, vendored), one (whole statement on one line).
    */
   function format(sql, opts) {
     opts = opts || {};
-    var style = STYLES.indexOf(opts.style) === -1 ? 'mine' : opts.style;
+    var style = STYLES.indexOf(opts.style) === -1 ? 'structured' : opts.style;
     var indentUnit = INDENTS[opts.indent || 'tab'] || '\t';
     var keywordCase = opts.keywordCase === 'keep' ? 'keep' : 'upper';
     if (!sql.trim()) return '';
@@ -476,7 +476,7 @@
     logic: { format: format, tokenize: tokenize, styles: STYLES },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
-      var opts = store.read('sql-format.opts', { style: 'mine', indent: 'tab', keywordCase: 'upper' });
+      var opts = store.read('sql-format.opts', { style: 'structured', indent: 'tab', keywordCase: 'upper' });
       var io;
       function set(key, value) {
         opts[key] = value;
@@ -486,13 +486,13 @@
       var mode = ui.segmented({
         label: 'Style',
         options: [
-          { value: 'mine', label: 'My style' },
+          { value: 'structured', label: 'Structured' },
           { value: 'compact', label: 'Compact' },
           { value: 'left', label: 'All left' },
           { value: 'standard', label: 'Standard' },
           { value: 'one', label: 'One line' }
         ],
-        value: opts.style || 'mine',
+        value: STYLES.indexOf(opts.style) === -1 ? 'structured' : opts.style,
         onChange: function (value) { set('style', value); }
       });
       var indent = ui.segmented({
