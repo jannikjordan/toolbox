@@ -70,3 +70,17 @@ test('markdown tree', () => {
   assert.deepEqual(indentLine('- a', 1, false), { value: '    - a', cursor: 5 });
   assert.equal(smartEnter('plain', 5), null);
 });
+
+test('line wrapper', () => {
+  const { wrap, preset } = logic('line-wrap');
+  const ids = '252\n264\n\n 266 \r\n269\n';
+  assert.equal(wrap(ids, preset('sql-in')), "('252', '264', '266', '269')");
+  assert.equal(wrap(ids, preset('sql-num')), '(252, 264, 266, 269)');
+  assert.equal(wrap('a\nb', preset('json')), '["a", "b"]');
+  assert.equal(wrap('a\nb\nc', preset('quoted')), "'a',\n'b',\n'c'");
+  assert.equal(wrap('x', preset('sql-in')), "('x')");
+  assert.equal(wrap('a\nb', { prefix: '- ', suffix: ';' }), '- a;\n- b;');
+  assert.equal(wrap('a\nb\nc', { prefix: '<', suffix: '>', firstOn: true, firstPrefix: 'F', firstSuffix: 'f', lastOn: true, lastPrefix: 'L', lastSuffix: 'l' }), 'Faf\n<b>\nLcl');
+  assert.equal(wrap(' a \n\nb', { trim: false, skipEmpty: false, join: true, separator: '|' }), ' a ||b');
+  assert.equal(wrap('\n \n', preset('sql-in')), '');
+});
