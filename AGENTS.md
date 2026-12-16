@@ -9,7 +9,7 @@ Everything runs client-side. No server, no tracking, no network calls.
 
 - Repo: `jannikjordan/toolbox`. Default branch: `main` (production). `dev` is staging. Work on feature branches, open PRs against `dev`. Never open PRs against `main`: `promote.yml` does that.
 - Hosting: Cloudflare Pages (build `npm run build`, output `dist`). `main` is toolbox.jannikjordan.de, `dev` is toolbox-dev.jannikjordan.de.
-- Releases: automatic on every merge to `main` (tag `YYYY.MM.V`, notes from commit subjects, zip of `dist/`). Do not create tags by hand.
+- Releases: automatic on every merge to `main` (tag `vYYYY.MM.V`, notes from commit subjects, zip of `dist/`). Do not create tags by hand.
 
 ## Hard constraints
 
@@ -69,7 +69,7 @@ Jannik asks for a feature from the phone; the agent takes it all the way:
 2. Open a PR against `dev` with a conventional commit title and the label `automerge` (set it at creation, e.g. `gh pr create --label automerge`).
 3. CI runs. Green: the PR squash merges into dev by itself (dev deploys to toolbox-dev.jannikjordan.de). Red: fix it on the same branch; do not ask Jannik to look until it is green or you are stuck.
 4. `promote.yml` opens or updates the PR `dev -> main`. Jannik approves it on the phone.
-5. Approval runs the tests again; green merges to main, tags `YYYY.MM.V` and publishes the release with the zip. Red comments on the PR.
+5. Approval runs the tests again; green merges to main, tags `vYYYY.MM.V` and publishes the release with the zip. Red comments on the PR.
 
 Leave out the `automerge` label when Jannik should review the change on dev first.
 
