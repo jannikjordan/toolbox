@@ -1,0 +1,72 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Toolbox } = require('./load');
+
+const logic = (id) => Toolbox.get(id).logic;
+
+test('case converter', () => {
+  const { convert } = logic('case');
+  assert.equal(convert('Hello World', 'upper'), 'HELLO WORLD');
+  assert.equal(convert('Hello World', 'lower'), 'hello world');
+  assert.equal(convert('hello wORLD', 'title'), 'Hello World');
+  assert.equal(convert('hello world foo', 'camel'), 'helloWorldFoo');
+  assert.equal(convert('helloWorld fooBar', 'snake'), 'hello_world_foo_bar');
+  assert.equal(convert('Hello World', 'kebab'), 'hello-world');
+  assert.equal(convert('max retries', 'constant'), 'MAX_RETRIES');
+  assert.equal(convert('grüße aus kiel', 'upper'), 'GRÜSSE AUS KIEL');
+  assert.equal(convert('a b\nc d', 'snake'), 'a_b\nc_d');
+});
+
+test('base64 round trip with UTF-8 and URL-safe', () => {
+  const { encode, decode } = logic('base64');
+  assert.equal(encode('Hello'), 'SGVsbG8=');
+  assert.equal(decode('SGVsbG8='), 'Hello');
+  assert.equal(decode('SGVsbG8'), 'Hello');
+  const text = 'Grüße 👋 ?>';
+  assert.equal(decode(encode(text)), text);
+  assert.equal(decode(encode(text, true)), text);
+  assert.ok(!/[+/=]/.test(encode('???>>>', true)));
+  assert.throws(() => decode('not base64!'));
+});
+
+test('url encode and decode', () => {
+  const { encode, decode } = logic('url');
+  assert.equal(encode('a b&c=d'), 'a%20b%26c%3Dd');
+  assert.equal(encode('https://x.de/a b?q=1', 'full'), 'https://x.de/a%20b?q=1');
+  assert.equal(decode('a+b%20c', true), 'a b c');
+  assert.equal(decode('a+b', false), 'a+b');
+  assert.throws(() => decode('%E0%A4%A'));
+});
+
+test('random string uses only the pool and the right length', () => {
+  const { buildPool, generate, entropyBits } = logic('random-string');
+  const pool = buildPool({ digits: true });
+  assert.equal(pool, '0123456789');
+  const value = generate(pool, 64);
+  assert.equal(value.length, 64);
+  assert.match(value, /^[0-9]+$/);
+  assert.equal(buildPool({ upper: true, digits: true, noLookAlikes: true }).includes('O'), false);
+  assert.equal(generate('', 10), '');
+  assert.equal(entropyBits(64, 10), 60);
+});
+
+test('random string rejects biased values', () => {
+  const { generate } = logic('random-string');
+  let call = 0;
+  // First value is above the unbiased limit for a pool of 3 and must be skipped.
+  const fake = (arr) => { arr.fill(call++ === 0 ? 0xffffffff : 4); arr[1] = 5; return arr; };
+  const out = generate('abc', 2, fake);
+  assert.equal(out, 'cb');
+});
+
+test('markdown tree', () => {
+  const { toTree, smartEnter, indentLine } = logic('md-tree');
+  const input = ['+ root', '    + src', '        + a.js', '    + README.md'].join('\n');
+  assert.equal(toTree(input, 'unicode'), ['root', '├── src', '│   └── a.js', '└── README.md'].join('\n'));
+  assert.equal(toTree(input, 'ascii'), ['root', '|-- src', '|   \\-- a.js', '\\-- README.md'].join('\n'));
+  assert.equal(toTree('- a\n\t- b', 'unicode'), 'a\n└── b');
+  assert.deepEqual(smartEnter('- a', 3), { value: '- a\n- ', cursor: 6 });
+  assert.deepEqual(indentLine('- a', 1, false), { value: '    - a', cursor: 5 });
+  assert.equal(smartEnter('plain', 5), null);
+});

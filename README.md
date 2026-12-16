@@ -22,4 +22,4 @@ Open `index.html` in a browser to see changes. See [AGENTS.md](AGENTS.md) for st
 ## Deploy
 
 - **Cloudflare Pages:** build command `npm run build`, output directory `dist`.
-- **Release zip:** `git tag v0.1.0 && git push --tags`. The Release workflow attaches `browser-tools-v0.1.0.zip`.
+- **Release zip:** `git tag v0.1.0 && git push --tags`. The Release workflow attaches `toolbox-v0.1.0.zip`.

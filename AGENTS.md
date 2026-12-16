@@ -1,0 +1,73 @@
+# AGENTS.md
+
+Instructions for every AI agent (Claude Code, Codex, others) working in this repo.
+
+## Project
+
+Toolbox: a suite of small browser tools (text converters, generators, file helpers).
+Everything runs client-side. No server, no tracking, no network calls.
+
+- Repo: `jannikjordan/toolbox`. Default branch: `main`. Work on feature branches, merge by PR.
+- Hosting: Cloudflare Pages (build `npm run build`, output `dist`).
+- Releases: push a tag `vX.Y.Z`, the Release workflow attaches a zip of `dist/`.
+
+## Hard constraints
+
+1. **Must run from file://.** Double-clicking `index.html` on Windows or macOS must work.
+   - Plain `<script>` files only. No ES modules (`import`/`export`, `type="module"`): browsers block them on file://.
+   - No `fetch()` of local files, no web workers from files, no service worker as a requirement.
+   - No runtime dependencies from a CDN. If a tool needs a library (for example pdf-lib), vendor the minified file into `src/vendor/<name>/` with its licence and version, and load it with a script tag.
+2. **No Node needed at runtime.** Node is only for checks, tests and copying files to `dist/`. Keep `package.json` free of dependencies unless there is a strong reason; ask first.
+3. **No inline styles.** No `style=""` in HTML, no `el.style.x` in JS (a test enforces this). Use classes from `src/ui/`.
+4. **Central UI.** Build tool UIs with `Toolbox.ui` helpers (`src/ui/components.js`). If a component is missing, add it there with its CSS in `components.css`, not inside a tool.
+5. **Privacy.** Data never leaves the browser. No analytics, no external requests.
+
+## Layout
+
+```
+index.html               shell + script tags (order matters)
+_headers                 security headers for Cloudflare Pages
+src/core/registry.js     Toolbox.register / get / list / groups
+src/core/storage.js      localStorage wrapper (falls back to memory)
+src/core/app.js          sidebar, search, hash router (#/tool-id), theme
+src/ui/tokens.css        design tokens: colors, spacing, fonts (light + dark)
+src/ui/base.css          reset, shell, page layout
+src/ui/components.css    one block per component
+src/ui/components.js     Toolbox.ui: h, button, copyButton, segmented, checkbox, slider, textarea, panel, textIO, ...
+src/tools/<id>/<id>.js   one folder per tool
+tests/                   node:test, loads the same files the browser loads
+scripts/                 check.js (syntax), build.js (copy to dist/)
+```
+
+## Adding a tool
+
+1. Create `src/tools/<id>/<id>.js` (id is kebab-case). Copy the shape of an existing tool, for example `base64`.
+2. Keep pure logic in plain functions and expose them as `logic`. Put DOM code only in `render(container, ui)`.
+3. Call `Toolbox.register({ id, name, group, description, keywords, logic, render })`. `render` may return a cleanup function.
+4. Add one `<script>` line in `index.html` in the tools block. A test fails if you forget.
+5. Add tests for `logic` in `tests/tools.test.js` (or a new `tests/<id>.test.js`).
+6. Run `npm run verify` and open `index.html` from disk to check it.
+
+Text in, text out? Use `ui.textIO(container, { transform })`. That gives input, output, counters, Clear and Copy for free.
+
+## Code style
+
+- ES2017-level JS, IIFE per file, `'use strict'`. Two-space indent (see `.editorconfig`).
+- Small functions, clear names, comments say why, not what.
+- Build DOM with `ui.h()`; never put user text into `innerHTML`.
+- Handle bad input with a clear message in the output, never a thrown error in the UI.
+- Accessible by default: real buttons and labels, focus styles from tokens, keyboard works.
+- Reuse before you add. No speculative options or abstractions.
+
+## Before you open a PR
+
+- `npm run verify` passes (syntax, tests, build).
+- Opened `index.html` via file:// and tried the tool in light and dark mode.
+- Screenshot in the PR for UI changes.
+- One topic per PR. Conventional commit style titles (`feat: add uuid tool`, `fix: ...`).
+
+## Rules for agents
+
+- Never commit secrets. Never push to `main` directly. Do not merge your own PR.
+- Ask before adding a dependency, changing the build, or changing these constraints.
+- Do not copy the design of `jannikjordan/treemd`; only its logic was ported.
