@@ -84,3 +84,68 @@ test('line wrapper', () => {
   assert.equal(wrap(' a \n\nb', { trim: false, skipEmpty: false, join: true, separator: '|' }), ' a ||b');
   assert.equal(wrap('\n \n', preset('sql-in')), '');
 });
+
+test('json formatter', () => {
+  const { format, findError } = logic('json-format');
+  assert.equal(format('{"b":1,"a":[1,2]}'), '{\n  "b": 1,\n  "a": [\n    1,\n    2\n  ]\n}');
+  assert.equal(format('{"b":1,"a":2}', { sortKeys: true, minify: true }), '{"a":2,"b":1}');
+  assert.equal(format('{ "a" : { "z": 1, "y": 2 } }', { sortKeys: true, minify: true }), '{"a":{"y":2,"z":1}}');
+  assert.equal(format('[1]', { indent: 'tab' }), '[\n\t1\n]');
+  assert.equal(format('  '), '');
+  assert.throws(() => format('{"a":1,\n"b":}'), /Unexpected character "}" \(line 2, column 5\)/);
+  assert.throws(() => format('{"a":1,}'), /Trailing comma before "}"/);
+  assert.throws(() => format("{'a':1}"), /Expected a "key"/);
+  assert.throws(() => format('[1,2'), /end of input/);
+  assert.equal(findError('{"ok": [true, null, -1.5e3, "\\u00e4"]}'), null);
+});
+
+test('xml formatter', () => {
+  const { format } = logic('xml-format');
+  const xml = '<?xml version="1.0"?><!-- c --><root a = "1"  b="x y"><item id="1">Hello</item><empty/><e></e><note><![CDATA[a<b]]></note></root>';
+  assert.equal(format(xml), [
+    '<?xml version="1.0"?>', '<!-- c -->', '<root a="1" b="x y">', '  <item id="1">Hello</item>', '  <empty />',
+    '  <e></e>', '  <note>', '    <![CDATA[a<b]]>', '  </note>', '</root>'
+  ].join('\n'));
+  assert.equal(format(format(xml), { minify: true }), '<?xml version="1.0"?><!-- c --><root a="1" b="x y"><item id="1">Hello</item><empty /><e></e><note><![CDATA[a<b]]></note></root>');
+  assert.equal(format('<p>Mixed <b>bold</b> text</p>', { minify: true }), '<p>Mixed <b>bold</b> text</p>');
+  assert.equal(format('<a><b>x</b></a>', { indent: 'tab' }), '<a>\n\t<b>x</b>\n</a>');
+  assert.throws(() => format('<a>\n<b></a>'), /Expected <\/b> \(opened on line 2\) but found <\/a> \(line 2\)/);
+  assert.throws(() => format('<a>'), /never closed/);
+  assert.throws(() => format('</a>'), /without an opening tag/);
+  assert.throws(() => format('<a></a><b'), /Broken tag "<b"/);
+  assert.equal(format(' '), '');
+});
+
+test('line tools', () => {
+  const { apply } = logic('line-tools');
+  const text = ' b \n10\n\na\n2\nb\nA\n';
+  assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true }).text, 'b\n10\na\n2\nA');
+  assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true, sort: 'asc', numeric: true }).text, '2\n10\na\nA\nb');
+  assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true, ignoreCase: true, sort: 'desc' }).text, 'b\na\n2\n10');
+  assert.equal(apply('x\ny\nx\nx', { count: true }).text, '3\tx\n1\ty');
+  assert.equal(apply('c\nb\na', { reverse: true }).text, 'a\nb\nc');
+  assert.equal(apply('', { unique: true }).text, '');
+});
+
+test('compare lists', () => {
+  const { compareLists } = logic('list-compare');
+  const r = compareLists('252\n264\n266\n264', ' 266\n268\n252');
+  assert.deepEqual(r, { onlyA: ['264'], onlyB: ['268'], both: ['252', '266'] });
+  assert.deepEqual(compareLists('Kiel', 'kiel', { ignoreCase: true }).both, ['Kiel']);
+  assert.deepEqual(compareLists('Kiel', 'kiel').onlyA, ['Kiel']);
+});
+
+test('passphrase generator', () => {
+  globalThis.ToolboxWordlists = { effLarge: require('../src/vendor/eff-wordlist/eff-large-wordlist.js') };
+  const { generate, entropyBits, randomIndex } = logic('passphrase');
+  assert.equal(globalThis.ToolboxWordlists.effLarge.length, 7776);
+  const phrase = generate({ words: 5, separator: 'dash', capitalize: true, number: false });
+  const parts = phrase.split('-');
+  assert.ok(parts.length >= 5, phrase);
+  assert.ok(/^[A-Z]/.test(phrase));
+  assert.match(generate({ words: 4, separator: 'none', capitalize: false, number: true }), /^[a-z-]*\d[a-z-]*$/);
+  assert.equal(entropyBits({ words: 5 }), 65);
+  /* Values above the unbiased limit are thrown away. */
+  const values = [0xFFFFFFFF, 7];
+  assert.equal(randomIndex(10, (arr) => { arr[0] = values.shift(); }), 7);
+});
