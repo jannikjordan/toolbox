@@ -12,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# New commits cancel the outdated run. Adding a label does not: a cancelled run leaves a red
+# ci-ok behind, so the labeled run waits for the first one instead.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'pull_request' || github.event.action == 'synchronize' }}
 
 jobs:
   test:
@@ -89,6 +91,11 @@ jobs:
           gh pr merge "${{ github.event.pull_request.number }}"
           --repo "${{ github.repository }}" --squash
           --match-head-commit "${{ github.event.pull_request.head.sha }}"
+      - name: Delete the merged branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/$BRANCH"
 
   # A merge made with GITHUB_TOKEN starts no new workflows, so open the dev -> main PR from here.
   promote:

@@ -46,7 +46,7 @@
   global.Toolbox.register({
     id: 'case',
     name: 'Case converter',
-    group: 'Text',
+    category: 'text',
     description: 'Convert text to UPPER, lower, Title, camelCase, snake_case and more.',
     keywords: ['upper', 'lower', 'uppercase', 'lowercase', 'camel', 'snake', 'kebab'],
     logic: { convert: convert, words: words },

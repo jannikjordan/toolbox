@@ -16,6 +16,7 @@ body {
 a { color: var(--color-accent); }
 a:hover { color: var(--color-accent-hover); }
 :focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+[hidden] { display: none !important; }
 code, pre, textarea { font-family: var(--font-mono); }
 
 .visually-hidden {

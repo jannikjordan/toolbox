@@ -2,16 +2,17 @@
 /*
  * Release helpers, used by .github/workflows/release.yml. No dependencies.
  *
- *   node scripts/release.js next-version          prints e.g. 2026.12.3 (from git tags, UTC date)
- *   node scripts/release.js last-tag              prints the newest YYYY.MM.V tag, or nothing
+ *   node scripts/release.js next-version          prints e.g. v2026.12.3 (from git tags, UTC date)
+ *   node scripts/release.js last-tag              prints the newest vYYYY.MM.V tag, or nothing
  *   node scripts/release.js notes <from> <to>     prints Markdown release notes from commit subjects
  *
- * Version format: YYYY.MM.V. V starts at 1 and counts up within the month.
+ * Tag format: vYYYY.MM.V. V starts at 1 and counts up within the month.
+ * Old tags without the v (2026.12.1) still count, so numbering continues.
  */
 'use strict';
 const { execFileSync } = require('node:child_process');
 
-const TAG = /^(\d{4})\.(\d{2})\.(\d+)$/;
+const TAG = /^v?(\d{4})\.(\d{2})\.(\d+)$/;
 
 function git(args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -35,9 +36,8 @@ function sortTags(tags) {
 function nextVersion(tags, date) {
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth() + 1;
-  const prefix = year + '.' + String(month).padStart(2, '0') + '.';
-  const n = sortTags(tags).filter((t) => t.startsWith(prefix)).map((t) => parse(t).n);
-  return prefix + (n.length ? Math.max(...n) + 1 : 1);
+  const n = sortTags(tags).map(parse).filter((t) => t.year === year && t.month === month).map((t) => t.n);
+  return 'v' + year + '.' + String(month).padStart(2, '0') + '.' + (n.length ? Math.max(...n) + 1 : 1);
 }
 
 const SECTIONS = [
