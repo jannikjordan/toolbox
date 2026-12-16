@@ -72,7 +72,7 @@ test('markdown tree', () => {
 });
 
 test('line wrapper', () => {
-  const { wrap, preset } = logic('line-wrap');
+  const { wrap, preset } = logic('lines');
   const ids = '252\n264\n\n 266 \r\n269\n';
   assert.equal(wrap(ids, preset('sql-in')), "('252', '264', '266', '269')");
   assert.equal(wrap(ids, preset('sql-num')), '(252, 264, 266, 269)');
@@ -125,7 +125,7 @@ test('xml formatter', () => {
 });
 
 test('line tools', () => {
-  const { apply } = logic('line-tools');
+  const { apply } = logic('lines');
   const text = ' b \n10\n\na\n2\nb\nA\n';
   assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true }).text, 'b\n10\na\n2\nA');
   assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true, sort: 'asc', numeric: true }).text, '2\n10\na\nA\nb');
