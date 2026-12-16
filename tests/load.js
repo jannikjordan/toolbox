@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const Toolbox = require(path.join(root, 'src/core/registry.js'));
+require(path.join(root, 'src/core/categories.js'));
 
 function toolFiles() {
   const dir = path.join(root, 'src/tools');

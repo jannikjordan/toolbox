@@ -27,7 +27,8 @@ Everything runs client-side. No server, no tracking, no network calls.
 ```
 index.html               shell + script tags (order matters)
 _headers                 security headers for Cloudflare Pages
-src/core/registry.js     Toolbox.register / get / list / groups
+src/core/registry.js     Toolbox.register / get / list / groups / category
+src/core/categories.js   the only list of sidebar categories (id, name, order)
 src/core/storage.js      localStorage wrapper (falls back to memory)
 src/core/app.js          sidebar, search, hash router (#/tool-id), theme
 src/ui/tokens.css        design tokens: colors, spacing, fonts (light + dark)
@@ -44,7 +45,7 @@ scripts/                 check.js (syntax), build.js (copy to dist/), release.js
 
 1. Create `src/tools/<id>/<id>.js` (id is kebab-case). Copy the shape of an existing tool, for example `base64`.
 2. Keep pure logic in plain functions and expose them as `logic`. Put DOM code only in `render(container, ui)`.
-3. Call `Toolbox.register({ id, name, group, description, keywords, logic, render })`. `render` may return a cleanup function.
+3. Call `Toolbox.register({ id, name, category, description, keywords, logic, render })`. `category` is an id from `src/core/categories.js`; add a new category there, never a display name in the tool. `render` may return a cleanup function.
 4. Add one `<script>` line in `index.html` in the tools block. A test fails if you forget.
 5. Add tests for `logic` in `tests/tools.test.js` (or a new `tests/<id>.test.js`).
 6. Run `npm run verify` and open `index.html` from disk to check it.

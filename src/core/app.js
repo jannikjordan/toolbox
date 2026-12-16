@@ -70,7 +70,7 @@
     main.appendChild(
       h('div', { class: 'page' }, [
         h('header', { class: 'page-header' }, [
-          h('div', { class: 'page-crumb' }, tool.group + ' / ' + tool.name),
+          h('div', { class: 'page-crumb' }, Toolbox.category(tool.category).name + ' / ' + tool.name),
           h('h1', { class: 'page-title' }, tool.title || tool.name),
           h('p', { class: 'page-lead' }, tool.description)
         ]),
