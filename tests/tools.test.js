@@ -98,3 +98,20 @@ test('json formatter', () => {
   assert.throws(() => format('[1,2'), /end of input/);
   assert.equal(findError('{"ok": [true, null, -1.5e3, "\\u00e4"]}'), null);
 });
+
+test('xml formatter', () => {
+  const { format } = logic('xml-format');
+  const xml = '<?xml version="1.0"?><!-- c --><root a = "1"  b="x y"><item id="1">Hello</item><empty/><e></e><note><![CDATA[a<b]]></note></root>';
+  assert.equal(format(xml), [
+    '<?xml version="1.0"?>', '<!-- c -->', '<root a="1" b="x y">', '  <item id="1">Hello</item>', '  <empty />',
+    '  <e></e>', '  <note>', '    <![CDATA[a<b]]>', '  </note>', '</root>'
+  ].join('\n'));
+  assert.equal(format(format(xml), { minify: true }), '<?xml version="1.0"?><!-- c --><root a="1" b="x y"><item id="1">Hello</item><empty /><e></e><note><![CDATA[a<b]]></note></root>');
+  assert.equal(format('<p>Mixed <b>bold</b> text</p>', { minify: true }), '<p>Mixed <b>bold</b> text</p>');
+  assert.equal(format('<a><b>x</b></a>', { indent: 'tab' }), '<a>\n\t<b>x</b>\n</a>');
+  assert.throws(() => format('<a>\n<b></a>'), /Expected <\/b> \(opened on line 2\) but found <\/a> \(line 2\)/);
+  assert.throws(() => format('<a>'), /never closed/);
+  assert.throws(() => format('</a>'), /without an opening tag/);
+  assert.throws(() => format('<a></a><b'), /Broken tag "<b"/);
+  assert.equal(format(' '), '');
+});

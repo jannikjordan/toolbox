@@ -2,7 +2,7 @@
 
 Small browser tools that run fully offline. Nothing is uploaded.
 
-**Tools:** Base64, Case converter, JSON formatter, Line wrapper, Markdown tree, Random string, SQL formatter, URL encode.
+**Tools:** Base64, Case converter, JSON formatter, Line wrapper, Markdown tree, Random string, SQL formatter, URL encode, XML formatter.
 
 ## Use
 
