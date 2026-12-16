@@ -84,6 +84,12 @@ jobs:
           gh pr merge "${{ github.event.pull_request.number }}"
           --repo "${{ github.repository }}" "$METHOD"
           --match-head-commit "${{ github.event.pull_request.head.sha }}"
+      - name: Delete the merged Dependabot branch
+        if: github.event.pull_request.head.ref != 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/$BRANCH"
 
   report-failure:
     needs: [verify, merge]
