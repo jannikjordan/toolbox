@@ -607,7 +607,7 @@
 
       var readPanel = ui.panel({ title: 'Read', padded: true, body: [zone.el, readPreview, detail, result, resultBar, readMsg] });
 
-      container.appendChild(h('div', { class: 'grid-2 grid-2--top' }, [createPanel.el, readPanel.el]));
+      container.appendChild(h('div', { class: 'grid-2' }, [createPanel.el, readPanel.el]));
       buildForm();
       draw();
       container.appendChild(h('p', { class: 'muted' }, 'QR Code is a registered trademark of DENSO WAVE INCORPORATED.'));

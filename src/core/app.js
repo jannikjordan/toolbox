@@ -55,7 +55,7 @@
   }
 
   function toolCard(tool) {
-    return h('a', { class: 'tool-card', href: '#/' + tool.id }, [
+    return h('a', { class: 'tool-card', href: '#/' + tool.id, title: tool.description }, [
       h('span', { class: 'tool-card__icon' }, ui.icon(iconOf(tool))),
       h('span', { class: 'tool-card__text' }, [
         h('span', { class: 'tool-card__name' }, tool.name),
@@ -64,7 +64,7 @@
     ]);
   }
 
-  /* Start page: one section per category, in the sidebar's order. */
+  /* Start page: one compact box per category, in the sidebar's order, flowing into columns so it fits one screen. */
   function renderHome() {
     main.appendChild(
       h('div', { class: 'page' }, [
@@ -72,13 +72,13 @@
           h('h1', { class: 'page-title' }, 'Toolbox'),
           h('p', { class: 'page-lead' }, 'Small tools that run fully in your browser. Nothing is uploaded.')
         ]),
-        Toolbox.groups().map(function (group) {
+        h('div', { class: 'tool-sections' }, Toolbox.groups().map(function (group) {
           var headingId = 'home-' + group.id;
           return h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
             h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
             h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
           ]);
-        })
+        }))
       ])
     );
   }

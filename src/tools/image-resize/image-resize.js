@@ -240,7 +240,7 @@
 
       var sourcePanel = ui.panel({ title: 'Image', padded: true, body: [zone.el, settings] });
       var outPanel = ui.panel({ title: 'Result', padded: true, body: [outPreview, actions, msg] });
-      container.appendChild(h('div', { class: 'grid-2 grid-2--top' }, [sourcePanel.el, outPanel.el]));
+      container.appendChild(h('div', { class: 'grid-2' }, [sourcePanel.el, outPanel.el]));
 
       return function () {
         zone.destroy();
