@@ -49,6 +49,8 @@
   --color-warn-bg: #fffbeb;
   --color-warn-text: #92400e;
   --color-danger-bg: #fef2f2;
+  --color-diff-add-strong: #a7f3d0;
+  --color-diff-del-strong: #fecaca;
 
   --shadow-sm: 0 1px 2px rgb(17 24 39 / 12%);
   --focus-ring: 2px solid var(--color-accent);
@@ -77,5 +79,7 @@
   --color-warn-bg: #2b2210;
   --color-warn-text: #fcd34d;
   --color-danger-bg: #2c1515;
+  --color-diff-add-strong: #14532d;
+  --color-diff-del-strong: #7f1d1d;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
 }
