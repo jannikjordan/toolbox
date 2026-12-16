@@ -50,6 +50,7 @@
     name: 'Passphrase generator',
     title: 'Passphrase generator',
     category: 'generators',
+    icon: 'key-round',
     description: 'Easy to type, hard to guess passwords made of random words from the EFF wordlist.',
     keywords: ['password', 'passphrase', 'diceware', 'eff', 'words', 'generator', 'random'],
     logic: { generate: generate, entropyBits: entropyBits, randomIndex: randomIndex },

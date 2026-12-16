@@ -59,6 +59,7 @@
     name: 'Line tools',
     title: 'Sort, dedupe and clean lines',
     category: 'text',
+    icon: 'list-filter',
     description: 'Trim lines, remove empty lines and duplicates, sort, reverse, or count how often each line appears.',
     keywords: ['sort', 'unique', 'dedupe', 'duplicates', 'distinct', 'empty lines', 'trim', 'reverse', 'count', 'lines'],
     logic: { apply: apply },

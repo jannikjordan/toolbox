@@ -40,7 +40,7 @@
               class: 'nav-link' + (tool.id === active ? ' is-active' : ''),
               href: '#/' + tool.id,
               'aria-current': tool.id === active ? 'page' : null
-            }, tool.name);
+            }, [ui.icon(iconOf(tool)), h('span', {}, tool.name)]);
           })
         ])
       );
@@ -48,6 +48,23 @@
     if (!nav.children.length) nav.appendChild(h('p', { class: 'nav-empty' }, 'No tool matches.'));
   }
 
+  /* A tool without its own icon shows its category's icon. */
+  function iconOf(tool) {
+    var cat = Toolbox.category(tool.category);
+    return tool.icon || (cat && cat.icon) || 'wrench';
+  }
+
+  function toolCard(tool) {
+    return h('a', { class: 'tool-card', href: '#/' + tool.id }, [
+      h('span', { class: 'tool-card__icon' }, ui.icon(iconOf(tool))),
+      h('span', { class: 'tool-card__text' }, [
+        h('span', { class: 'tool-card__name' }, tool.name),
+        h('span', { class: 'tool-card__desc' }, tool.description)
+      ])
+    ]);
+  }
+
+  /* Start page: one section per category, in the sidebar's order. */
   function renderHome() {
     main.appendChild(
       h('div', { class: 'page' }, [
@@ -55,12 +72,13 @@
           h('h1', { class: 'page-title' }, 'Toolbox'),
           h('p', { class: 'page-lead' }, 'Small tools that run fully in your browser. Nothing is uploaded.')
         ]),
-        h('div', { class: 'tool-grid' }, Toolbox.list().map(function (tool) {
-          return h('a', { class: 'tool-card', href: '#/' + tool.id }, [
-            h('span', { class: 'tool-card__name' }, tool.name),
-            h('span', { class: 'tool-card__desc' }, tool.description)
+        Toolbox.groups().map(function (group) {
+          var headingId = 'home-' + group.id;
+          return h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
+            h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
+            h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
           ]);
-        }))
+        })
       ])
     );
   }

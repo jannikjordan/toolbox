@@ -18,6 +18,7 @@
     name: 'URL encode',
     title: 'URL encode and decode',
     category: 'encoding',
+    icon: 'link',
     description: 'Percent-encode text for URLs or decode it back.',
     keywords: ['percent', 'uri', 'query', 'escape'],
     logic: { encode: encode, decode: decode },

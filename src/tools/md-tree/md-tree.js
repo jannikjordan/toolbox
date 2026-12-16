@@ -95,6 +95,7 @@
     id: 'md-tree',
     name: 'Markdown tree',
     category: 'text',
+    icon: 'folder-tree',
     description: 'Turn an indented Markdown list into a folder tree for READMEs and docs.',
     keywords: ['tree', 'folder', 'directory', 'markdown', 'structure'],
     logic: { toTree: toTree, parse: parse, indentLine: indentLine, smartEnter: smartEnter },

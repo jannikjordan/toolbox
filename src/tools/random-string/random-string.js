@@ -47,6 +47,7 @@
     name: 'Random string',
     title: 'Random string generator',
     category: 'generators',
+    icon: 'dices',
     description: 'Passwords, tokens and IDs with your choice of length and characters.',
     keywords: ['password', 'token', 'generator', 'random'],
     logic: { buildPool: buildPool, generate: generate, entropyBits: entropyBits, strength: strength },

@@ -102,6 +102,7 @@
     name: 'QR code',
     title: 'QR code: create and read',
     category: 'generators',
+    icon: 'qr-code',
     description: 'Create a QR code from text, or read one by dropping or pasting a screenshot.',
     keywords: ['qr', 'qrcode', 'barcode', 'scan', 'read', 'decode', 'generate', 'link', 'wifi', 'image', 'paste'],
     logic: { matrix: matrix, version: version, toSvg: toSvg, toPixels: toPixels, decode: decode, isLink: isLink, decodeSize: decodeSize },
