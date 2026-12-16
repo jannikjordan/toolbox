@@ -12,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# New commits cancel the outdated run. Adding a label does not: a cancelled run leaves a red
+# ci-ok behind, so the labeled run waits for the first one instead.
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'pull_request' || github.event.action == 'synchronize' }}
 
 jobs:
   test:
