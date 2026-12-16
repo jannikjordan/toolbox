@@ -8,7 +8,6 @@
 
   global.Toolbox.defineCategories([
     { id: 'text', name: 'Text', icon: 'type' },
-    { id: 'compare', name: 'Compare', icon: 'git-compare' },
     { id: 'files', name: 'Files and images', icon: 'image' },
     { id: 'generators', name: 'Passwords and codes', icon: 'key-round' },
     { id: 'data', name: 'Spreadsheets and data', icon: 'table' },
