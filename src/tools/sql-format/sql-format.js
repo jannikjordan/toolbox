@@ -470,7 +470,7 @@
     id: 'sql-format',
     name: 'SQL formatter',
     title: 'Format SQL',
-    category: 'code',
+    category: 'it',
     icon: 'database',
     description: 'Format T-SQL in your own style, compact, all left, the common standard, or squeeze it into one line.',
     keywords: ['sql', 'tsql', 't-sql', 'mssql', 'query', 'beautify', 'pretty', 'minify', 'one line', 'format', 'formatieren'],

@@ -53,12 +53,12 @@
 
   global.Toolbox.register({
     id: 'line-wrap',
-    name: 'Line wrapper',
+    name: 'Wrap every line',
     title: 'Wrap lines with prefix and suffix',
     category: 'text',
     icon: 'text-wrap',
     description: 'Add text before and after every line, handle the first and last line, keep lines or join them into one. For SQL IN lists and more.',
-    keywords: ['prefix', 'suffix', 'sql', 'in', 'quote', 'join', 'lines', 'list', 'comma', 'wrap', 'zeilen', 'komma', 'anführungszeichen'],
+    keywords: ['line wrapper', 'prefix', 'suffix', 'sql', 'in', 'quote', 'join', 'lines', 'list', 'comma', 'wrap', 'zeilen', 'komma', 'anführungszeichen'],
     logic: { wrap: wrap, preset: preset },
     render: function (container, ui) {
       var h = ui.h;

@@ -90,7 +90,7 @@
     id: 'hash',
     name: 'Hash generator',
     title: 'Hash generator and checksum check',
-    category: 'encoding',
+    category: 'it',
     icon: 'hash',
     description: 'MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 of text or a file, and a check against an expected checksum.',
     keywords: ['hash', 'checksum', 'md5', 'sha1', 'sha256', 'sha512', 'crc32', 'digest', 'verify', 'file', 'integrity', 'prüfsumme'],

@@ -25,7 +25,7 @@
     id: 'base64',
     name: 'Base64',
     title: 'Base64 encode and decode',
-    category: 'encoding',
+    category: 'it',
     icon: 'binary',
     description: 'Encode text to Base64 or decode it back. UTF-8 safe.',
     keywords: ['encode', 'decode', 'b64', 'base 64', 'kodieren', 'dekodieren'],

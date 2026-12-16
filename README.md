@@ -2,7 +2,7 @@
 
 Small browser tools that run fully offline. Nothing is uploaded.
 
-**Tools:** Base64, Case converter, Compare lists, Cron explainer, CSV editor, CSV to SQL, Hash generator, Image resize, JSON / YAML / XML, JSON formatter, Line tools, Line wrapper, Markdown editor, Markdown tree, Passphrase generator, PDF pages, QR code, Random string, SQL formatter, Subnet calculator, Text diff, Timestamp converter, URL encode, UUID generator, XML formatter.
+**Tools:** Base64, Change text case, Clean up lines, Compare two lists, Compare two texts, Cron explainer, CSV editor, CSV to SQL, Hash generator, JSON / YAML / XML, JSON formatter, Markdown editor, Markdown folder tree, Merge and split PDFs, Passphrase generator, Password generator, QR code, Resize an image, SQL formatter, Subnet calculator, Timestamp converter, URL encode, UUID generator, Wrap every line, XML formatter.
 
 ## Use
 
