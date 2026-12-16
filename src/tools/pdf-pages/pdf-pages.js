@@ -317,7 +317,7 @@
           } })
         ])
       });
-      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right grid-2--top' }, [filePanel.el, pagePanel.el]));
+      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [filePanel.el, pagePanel.el]));
       draw();
       return zone.destroy;
     }

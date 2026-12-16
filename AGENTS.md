@@ -52,6 +52,8 @@ scripts/                 check.js (syntax), build.js (copy to dist/), release.js
 
 Text in, text out? Use `ui.textIO(container, { transform })`. That gives input, output, counters, Clear and Copy for free.
 
+Layout: the app is one window high on desktop; only the sidebar scrolls. Put side-by-side panels in `ui.grid` (`.grid-2`/`.grid-3`): they fill the height that is left and always have the same height. Use `panel({ fill: true })` for editors. Never set heights in a tool. A browser test fails if any page scrolls or panels in a row differ in height at 1280x720, 1366x768 or 1920x1080.
+
 ## Code style
 
 - ES2017-level JS, IIFE per file, `'use strict'`. Two-space indent (see `.editorconfig`).

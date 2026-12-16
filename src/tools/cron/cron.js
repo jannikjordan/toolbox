@@ -213,7 +213,7 @@
         padded: true,
         body: [expr.el, summary, error, ui.toolbar([ui.copyButton(function () { return expr.value(); }, { label: 'Copy expression', variant: 'secondary' })])]
       }).el);
-      container.appendChild(h('div', { class: 'grid-2 grid-2--top' }, [
+      container.appendChild(h('div', { class: 'grid-2' }, [
         ui.panel({
           title: 'Build', padded: true,
           body: [h('div', { class: 'field-grid field-grid--5' }, fieldInputs.map(function (f) { return f.el; })), presets,

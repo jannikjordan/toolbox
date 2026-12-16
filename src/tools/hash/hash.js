@@ -171,7 +171,7 @@
         return function (v) { opts[key] = v; store.write('hash.options', opts); draw(); };
       }
 
-      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right grid-2--top' }, [
+      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [
         ui.panel({ title: 'Input', padded: true, body: [text, zone.el, status] }).el,
         ui.panel({
           title: 'Hashes', padded: true,
