@@ -47,3 +47,9 @@ test('no inline styles in source', () => {
     assert.ok(!/style=|\.style\./.test(text), file + ' uses inline styles');
   }
 });
+
+test('README lists every tool', () => {
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const line = readme.split('\n').find((l) => l.startsWith('**Tools:**')) || '';
+  for (const tool of Toolbox.list()) assert.ok(line.includes(tool.name), tool.name + ' missing in README **Tools:** line');
+});
