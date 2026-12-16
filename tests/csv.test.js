@@ -33,7 +33,7 @@ test('csv: sort keeps the header and sorts numbers as numbers', () => {
   assert.deepEqual(csv.sortRows([['1,200.5'], ['99.5'], ['1000']], 0, 'asc', false).map((r) => r[0]), ['99.5', '1000', '1,200.5']);
 });
 
-const { toSql, columnKind } = Toolbox.get('csv-sql').logic;
+const { toSql, columnKind } = Toolbox.get('csv-edit').logic;
 const excel = 'CardCode\tName\tUmsatz\tMenge\n0012\tMüller\'s GmbH\t1.234,50\t3\nC100\t\t980\t\n';
 
 test('csv to sql: one INSERT with VALUES, types and quoting', () => {
