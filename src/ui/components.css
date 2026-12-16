@@ -649,3 +649,18 @@ a.btn { text-decoration: none; }
 .hop:last-child { border-bottom: 0; }
 .hop__num { display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--color-surface-2); font-size: var(--text-xs); font-weight: 600; }
 .hop__main { min-width: 0; overflow-wrap: anywhere; }
+
+/* Tools that need internet (registered with online: [...]) */
+.online-note { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-1) 0 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warn-bg); color: var(--color-warn-text); font-size: var(--text-sm); }
+.online-note .icon { flex: none; }
+.panel--scroll > .panel__body { overflow: auto; }
+.link-btn { padding: 0; border: 0; background: none; color: var(--color-accent-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-btn:hover { text-decoration-thickness: 2px; }
+
+/* DNS lookup */
+.dns-trail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); font-size: var(--text-sm); }
+.dns-trail:empty { display: none; }
+.dns-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.dns-table th, .dns-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border-soft); text-align: left; vertical-align: top; }
+.dns-table th { color: var(--color-muted); font-weight: 600; }
+.dns-table__value { font-family: var(--font-mono); overflow-wrap: anywhere; }

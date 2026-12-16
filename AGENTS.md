@@ -21,6 +21,9 @@ Everything runs client-side. No server, no tracking, no network calls.
 3. **No inline styles.** No `style=""` in HTML, no `el.style.x` in JS (a test enforces this). Use classes from `src/ui/`.
 4. **Central UI.** Build tool UIs with `Toolbox.ui` helpers (`src/ui/components.js`). If a component is missing, add it there with its CSS in `components.css`, not inside a tool.
 5. **Privacy.** Data never leaves the browser. No analytics, no external requests.
+   - Exception (agreed with Jannik): a tool whose job is a network lookup (for example DNS) may call a public API.
+     It must declare `online: ['host', ...]` in `Toolbox.register`, send only on a user action, and every host must be
+     in `connect-src` in `_headers`. The page then shows a "Needs internet" note. Tests check all of this.
 
 ## Layout
 

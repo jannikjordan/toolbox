@@ -80,6 +80,14 @@
     );
   }
 
+  /* Tools that talk to the internet say so, and to which hosts; everything else stays offline. */
+  function onlineNote(hosts) {
+    return h('p', { class: 'online-note' }, [
+      ui.icon('globe'), h('strong', {}, 'Needs internet. '),
+      'What you look up is sent to ' + hosts.join(' and ') + ', only when you press a button. Nothing else leaves this browser.'
+    ]);
+  }
+
   function renderTool(tool) {
     var body = h('div', { class: 'page-body' });
     main.appendChild(
@@ -87,7 +95,8 @@
         h('header', { class: 'page-header' }, [
           h('div', { class: 'page-crumb' }, Toolbox.category(tool.category).name + ' / ' + tool.name),
           h('h1', { class: 'page-title' }, tool.title || tool.name),
-          h('p', { class: 'page-lead' }, tool.description)
+          h('p', { class: 'page-lead' }, tool.description),
+          tool.online ? onlineNote(tool.online) : null
         ]),
         body
       ])
