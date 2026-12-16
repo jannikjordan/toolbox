@@ -80,8 +80,13 @@
               onClick: function () { choose(index); }
             }, [
               ui.icon(opts.iconOf(tool)),
-              h('span', { class: 'palette__name' }, tool.name),
-              h('span', { class: 'palette__desc' }, input.value.trim() && cat ? cat.name + ' \u00B7 ' + tool.description : tool.description),
+              h('span', { class: 'palette__text' }, [
+                h('span', { class: 'palette__name' }, [
+                  tool.name,
+                  input.value.trim() && cat ? h('span', { class: 'palette__cat' }, cat.name) : null
+                ]),
+                h('span', { class: 'palette__desc' }, tool.description)
+              ]),
               ui.icon('arrow-right', 'palette__go')
             ]);
             rows.push({ el: row, tool: tool });
