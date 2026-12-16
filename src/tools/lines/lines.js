@@ -219,7 +219,7 @@
     title: 'Clean up or wrap lines',
     category: 'text',
     icon: 'list-filter',
-    description: 'Clean up lines (trim, remove empty lines and duplicates, sort, count) or wrap every line with text before and after, for SQL IN lists and more.',
+    description: 'Sort lines, remove duplicates, or add text around each line.',
     keywords: ['line tools', 'line wrapper', 'clean up lines', 'wrap every line', 'sort', 'unique', 'dedupe', 'duplicates', 'distinct', 'empty lines', 'trim', 'reverse', 'count', 'lines', 'prefix', 'suffix', 'sql', 'in', 'quote', 'join', 'list', 'comma', 'wrap', 'remove duplicates', 'doppelte', 'sortieren', 'zeilen', 'leerzeilen', 'komma', 'anführungszeichen'],
     logic: { apply: apply, wrap: wrap, preset: preset },
     render: function (container, ui) {

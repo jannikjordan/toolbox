@@ -1258,7 +1258,7 @@
     title: 'Markdown editor',
     category: 'text',
     icon: 'file-text',
-    description: 'Write Markdown or rich text with a live preview and save it as Markdown, HTML or PDF, or draw a folder tree.',
+    description: 'Write formatted notes and save them as Markdown, HTML or PDF.',
     keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'write', 'text', 'schreiben', 'notizen', 'gfm', 'table', 'task list', 'footnote', 'callout', 'math', 'latex', 'pdf', 'export', 'markdown tree', 'folder tree', 'tree', 'folder', 'directory', 'structure', 'ordner', 'verzeichnis', 'baum'],
     logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc, safeUrl: safeUrl, safeImageUrl: safeImageUrl, langClass: langClass, documentTitle: documentTitle, slug: slug,
       toTree: tree.toTree, parseTree: tree.parse, indentLine: tree.indentLine, smartEnter: tree.smartEnter },

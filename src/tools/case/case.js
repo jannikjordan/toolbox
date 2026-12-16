@@ -48,7 +48,7 @@
     name: 'Change text case',
     category: 'text',
     icon: 'case-sensitive',
-    description: 'Convert text to UPPER, lower, Title, camelCase, snake_case and more.',
+    description: 'Change text to UPPER, lower, Title case and more.',
     keywords: ['case converter', 'upper', 'lower', 'uppercase', 'lowercase', 'camel', 'snake', 'kebab', 'capital letters', 'small letters', 'großbuchstaben', 'kleinbuchstaben', 'schreibweise'],
     logic: { convert: convert, words: words },
     render: function (container, ui) {

@@ -190,7 +190,7 @@
     title: 'JSON, YAML and XML converter',
     category: 'data',
     icon: 'arrow-left-right',
-    description: 'Paste JSON, YAML or XML into any box; the other two update as you type.',
+    description: 'Convert between JSON, YAML and XML as you type.',
     keywords: ['json', 'yaml', 'yml', 'xml', 'convert', 'converter', 'transform', 'config', 'umwandeln'],
     logic: { parse: parse, stringify: stringify, convert: convert, xmlToValue: xmlToValue, valueToXml: valueToXml, xmlName: xmlName },
     render: function (container, ui) {

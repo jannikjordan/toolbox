@@ -49,7 +49,7 @@ docs/                    README banner, screenshot, generated tool icons
 
 1. Create `src/tools/<id>/<id>.js` (id is kebab-case). Copy the shape of an existing tool, for example `base64`.
 2. Keep pure logic in plain functions and expose them as `logic`. Put DOM code only in `render(container, ui)`.
-3. Call `Toolbox.register({ id, name, category, icon, description, keywords, logic, render })`. `category` is an id from `src/core/categories.js`; add a new category there, never a display name in the tool. `icon` is a Lucide name from `src/vendor/lucide/icons.js` (browse lucide.dev/icons; add a missing one from the same version, no emojis). `render` may return a cleanup function.
+3. Call `Toolbox.register({ id, name, category, icon, description, keywords, logic, render })`. `category` is an id from `src/core/categories.js`; add a new category there, never a display name in the tool. `icon` is a Lucide name from `src/vendor/lucide/icons.js` (browse lucide.dev/icons; add a missing one from the same version, no emojis). `render` may return a cleanup function. `description` is one plain sentence of at most 72 characters that a non-technical person understands (what it does, not a feature list); a test enforces the length.
 4. Add one `<script>` line in `index.html` in the tools block, then run `npm run readme` (regenerates the README tool table and `docs/icons/`). Tests fail if you forget either.
 5. Add tests for `logic` in `tests/tools.test.js` (or a new `tests/<id>.test.js`).
 6. Run `npm run verify` and open `index.html` from disk to check it.

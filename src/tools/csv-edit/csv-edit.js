@@ -190,7 +190,7 @@
     title: 'Edit CSV as text and table',
     category: 'data',
     icon: 'sheet',
-    description: 'Edit CSV as text or as a table, both stay in sync. Add, delete and sort rows and columns, build a CSV from scratch, or turn it into SQL INSERT statements.',
+    description: 'Edit a CSV file as a table, or turn it into SQL.',
     keywords: ['csv', 'table', 'excel', 'spreadsheet', 'semicolon', 'edit', 'tsv', 'tabelle', 'bearbeiten', 'csv to sql', 'sql', 'insert', 'values', 'import', 'tsql', 'temp table', 'union'],
     logic: { parse: parse, toCsv: toCsv, sortRows: sortRows, normalize: normalize, toSql: sql.toSql, columnKind: sql.columnKind },
     render: function (container, ui) {

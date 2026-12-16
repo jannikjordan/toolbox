@@ -372,7 +372,7 @@
     title: 'Compare two texts or lists',
     category: 'text',
     icon: 'git-compare',
-    description: 'Compare two texts (changed lines and words, plus a patch) or two lists (only in A, only in B, in both).',
+    description: 'See what changed between two texts or two lists.',
     keywords: ['compare', 'diff', 'text diff', 'compare lists', 'difference', 'changes', 'patch', 'merge', 'text', 'versions', 'lists', 'missing', 'intersection', 'except', 'lines', 'ids', 'vergleichen', 'listen', 'unterschied', 'änderungen'],
     logic: { compare: compare, stats: stats, onlyChanges: onlyChanges, patch: patch, splitLines: splitLines, compareLists: compareLists },
     render: function (container, ui) {

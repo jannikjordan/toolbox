@@ -16,24 +16,24 @@
 
 | | Tool | Category | What it does |
 |:-:|---|---|---|
-| <img src="docs/icons/case-sensitive.svg" width="20" height="20" alt=""> | [Change text case](https://toolbox.jannikjordan.de/#/case) | Text | Convert text to UPPER, lower, Title, camelCase, snake_case and more. |
-| <img src="docs/icons/git-compare.svg" width="20" height="20" alt=""> | [Compare texts or lists](https://toolbox.jannikjordan.de/#/compare) | Text | Compare two texts (changed lines and words, plus a patch) or two lists (only in A, only in B, in both). |
-| <img src="docs/icons/list-filter.svg" width="20" height="20" alt=""> | [Line tools](https://toolbox.jannikjordan.de/#/lines) | Text | Clean up lines (trim, remove empty lines and duplicates, sort, count) or wrap every line with text before and after, for SQL IN lists and more. |
-| <img src="docs/icons/file-text.svg" width="20" height="20" alt=""> | [Markdown editor](https://toolbox.jannikjordan.de/#/markdown-edit) | Text | Write Markdown or rich text with a live preview and save it as Markdown, HTML or PDF, or draw a folder tree. |
-| <img src="docs/icons/files.svg" width="20" height="20" alt=""> | [Merge and split PDFs](https://toolbox.jannikjordan.de/#/pdf-pages) | Files and images | Merge PDFs, pick and reorder pages, rotate single pages, split into parts. Nothing is uploaded. |
-| <img src="docs/icons/image-down.svg" width="20" height="20" alt=""> | [Resize an image](https://toolbox.jannikjordan.de/#/image-resize) | Files and images | Resize an image and save it as PNG, JPEG or WebP. Drop, pick or paste it; nothing is uploaded. |
-| <img src="docs/icons/key-round.svg" width="20" height="20" alt=""> | [Password generator](https://toolbox.jannikjordan.de/#/password) | Passwords and codes | Strong passwords, tokens and IDs from random characters, or easy to type passphrases from random words. |
-| <img src="docs/icons/qr-code.svg" width="20" height="20" alt=""> | [QR code](https://toolbox.jannikjordan.de/#/qr-code) | Passwords and codes | Create QR codes for links, Wi-Fi, contacts, events, email, SMS and more, or read one from a dropped or pasted screenshot. |
-| <img src="docs/icons/fingerprint-pattern.svg" width="20" height="20" alt=""> | [UUID generator](https://toolbox.jannikjordan.de/#/uuid) | Passwords and codes | Random v4 or time ordered v7 UUIDs (GUIDs), in the format you need, and a checker that reads any UUID. |
-| <img src="docs/icons/sheet.svg" width="20" height="20" alt=""> | [CSV editor](https://toolbox.jannikjordan.de/#/csv-edit) | Spreadsheets and data | Edit CSV as text or as a table, both stay in sync. Add, delete and sort rows and columns, build a CSV from scratch, or turn it into SQL INSERT statements. |
-| <img src="docs/icons/arrow-left-right.svg" width="20" height="20" alt=""> | [JSON / YAML / XML](https://toolbox.jannikjordan.de/#/data-convert) | Spreadsheets and data | Paste JSON, YAML or XML into any box; the other two update as you type. |
-| <img src="docs/icons/calendar.svg" width="20" height="20" alt=""> | [Cron explainer](https://toolbox.jannikjordan.de/#/cron) | For IT | What a cron expression means in plain words, when it runs next, and a builder for new ones. |
-| <img src="docs/icons/binary.svg" width="20" height="20" alt=""> | [Encode and decode](https://toolbox.jannikjordan.de/#/encode) | For IT | Encode text to Base64 or URL percent-encoding, or decode it back. UTF-8 safe. |
-| <img src="docs/icons/braces.svg" width="20" height="20" alt=""> | [Format JSON or XML](https://toolbox.jannikjordan.de/#/format) | For IT | Pretty print or minify JSON or XML to one line, sort JSON keys, and see exactly where it is broken. |
-| <img src="docs/icons/hash.svg" width="20" height="20" alt=""> | [Hash generator](https://toolbox.jannikjordan.de/#/hash) | For IT | MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 of text or a file, and a check against an expected checksum. |
-| <img src="docs/icons/database.svg" width="20" height="20" alt=""> | [SQL formatter](https://toolbox.jannikjordan.de/#/sql-format) | For IT | Format T-SQL in your own style, compact, all left, the common standard, or squeeze it into one line. |
-| <img src="docs/icons/network.svg" width="20" height="20" alt=""> | [Subnet calculator](https://toolbox.jannikjordan.de/#/subnet) | For IT | Network, broadcast, host range, mask and wildcard for IPv4 and IPv6, and a split into smaller subnets. |
-| <img src="docs/icons/clock.svg" width="20" height="20" alt=""> | [Timestamp converter](https://toolbox.jannikjordan.de/#/timestamp) | For IT | Unix time, ISO 8601, Excel dates and plain dates in every common format, local and in another time zone. |
+| <img src="docs/icons/case-sensitive.svg" width="20" height="20" alt=""> | [Change text case](https://toolbox.jannikjordan.de/#/case) | Text | Change text to UPPER, lower, Title case and more. |
+| <img src="docs/icons/git-compare.svg" width="20" height="20" alt=""> | [Compare texts or lists](https://toolbox.jannikjordan.de/#/compare) | Text | See what changed between two texts or two lists. |
+| <img src="docs/icons/list-filter.svg" width="20" height="20" alt=""> | [Line tools](https://toolbox.jannikjordan.de/#/lines) | Text | Sort lines, remove duplicates, or add text around each line. |
+| <img src="docs/icons/file-text.svg" width="20" height="20" alt=""> | [Markdown editor](https://toolbox.jannikjordan.de/#/markdown-edit) | Text | Write formatted notes and save them as Markdown, HTML or PDF. |
+| <img src="docs/icons/files.svg" width="20" height="20" alt=""> | [Merge and split PDFs](https://toolbox.jannikjordan.de/#/pdf-pages) | Files and images | Combine PDFs, reorder, rotate or split their pages. |
+| <img src="docs/icons/image-down.svg" width="20" height="20" alt=""> | [Resize an image](https://toolbox.jannikjordan.de/#/image-resize) | Files and images | Make an image smaller or bigger, or save it as another format. |
+| <img src="docs/icons/key-round.svg" width="20" height="20" alt=""> | [Password generator](https://toolbox.jannikjordan.de/#/password) | Passwords and codes | Create strong passwords or easy to type passphrases. |
+| <img src="docs/icons/qr-code.svg" width="20" height="20" alt=""> | [QR code](https://toolbox.jannikjordan.de/#/qr-code) | Passwords and codes | Make a QR code for a link, Wi-Fi or contact, or read one. |
+| <img src="docs/icons/fingerprint-pattern.svg" width="20" height="20" alt=""> | [UUID generator](https://toolbox.jannikjordan.de/#/uuid) | Passwords and codes | Create unique IDs (UUID or GUID), or check one. |
+| <img src="docs/icons/sheet.svg" width="20" height="20" alt=""> | [CSV editor](https://toolbox.jannikjordan.de/#/csv-edit) | Spreadsheets and data | Edit a CSV file as a table, or turn it into SQL. |
+| <img src="docs/icons/arrow-left-right.svg" width="20" height="20" alt=""> | [JSON / YAML / XML](https://toolbox.jannikjordan.de/#/data-convert) | Spreadsheets and data | Convert between JSON, YAML and XML as you type. |
+| <img src="docs/icons/calendar.svg" width="20" height="20" alt=""> | [Cron explainer](https://toolbox.jannikjordan.de/#/cron) | For IT | Read a cron schedule in plain words, or build a new one. |
+| <img src="docs/icons/binary.svg" width="20" height="20" alt=""> | [Encode and decode](https://toolbox.jannikjordan.de/#/encode) | For IT | Encode or decode Base64 and URL text. |
+| <img src="docs/icons/braces.svg" width="20" height="20" alt=""> | [Format JSON or XML](https://toolbox.jannikjordan.de/#/format) | For IT | Make JSON or XML readable and find what is broken. |
+| <img src="docs/icons/hash.svg" width="20" height="20" alt=""> | [Hash generator](https://toolbox.jannikjordan.de/#/hash) | For IT | Get the checksum of a file or text, or check one. |
+| <img src="docs/icons/database.svg" width="20" height="20" alt=""> | [SQL formatter](https://toolbox.jannikjordan.de/#/sql-format) | For IT | Make SQL queries readable in the style you like. |
+| <img src="docs/icons/network.svg" width="20" height="20" alt=""> | [Subnet calculator](https://toolbox.jannikjordan.de/#/subnet) | For IT | Work out the network, hosts and mask of an IP range. |
+| <img src="docs/icons/clock.svg" width="20" height="20" alt=""> | [Timestamp converter](https://toolbox.jannikjordan.de/#/timestamp) | For IT | Turn Unix time and other date formats into readable dates. |
 
 <!-- tools:end -->
 

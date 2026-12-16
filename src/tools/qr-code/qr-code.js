@@ -397,7 +397,7 @@
     title: 'QR code: create and read',
     category: 'generators',
     icon: 'qr-code',
-    description: 'Create QR codes for links, Wi-Fi, contacts, events, email, SMS and more, or read one from a dropped or pasted screenshot.',
+    description: 'Make a QR code for a link, Wi-Fi or contact, or read one.',
     keywords: ['qr', 'qrcode', 'barcode', 'scan', 'read', 'decode', 'generate', 'link', 'wifi', 'vcard', 'contact', 'event', 'mailto', 'sms', 'whatsapp', 'geo', 'paste', 'create', 'wlan', 'kontakt', 'lesen', 'scannen', 'erstellen'],
     logic: { matrix: matrix, version: version, toSvg: toSvg, toPixels: toPixels, decode: decode, isLink: isLink, decodeSize: decodeSize, buildPayload: buildPayload, describePayload: describePayload, TYPES: TYPES },
     render: function (container, ui) {
