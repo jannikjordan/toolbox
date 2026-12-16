@@ -74,6 +74,14 @@
     }, [opts.icon ? icon(opts.icon) : null, opts.label]);
   }
 
+  /* Square button with only an icon; label is read out and shown as a tooltip. */
+  function iconButton(opts) {
+    return h('button', {
+      type: 'button', class: 'icon-btn' + (opts.size ? ' icon-btn--' + opts.size : ''),
+      'aria-label': opts.label, title: opts.label, onClick: opts.onClick
+    }, icon(opts.icon));
+  }
+
   /* Copies the result of getText() and flashes "Copied". */
   function copyButton(getText, opts) {
     var label = (opts && opts.label) || 'Copy';
@@ -197,12 +205,12 @@
 
   /*
    * Area that takes a file by drop, click (file picker) or paste (Ctrl+V / Cmd+V anywhere on the page).
-   * opts: label, hint, accept (for example 'image/*'), onFile(file), onError(message).
+   * opts: label, hint, accept (for example 'image/*'), multiple, onFile(file), onError(message).
    * Returns { el, destroy }; call destroy() when the tool unmounts to drop the page-wide paste listener.
    */
   function dropZone(opts) {
     var accept = opts.accept || '';
-    var input = h('input', { type: 'file', class: 'visually-hidden', accept: accept || null, tabindex: '-1', 'aria-hidden': 'true' });
+    var input = h('input', { type: 'file', class: 'visually-hidden', accept: accept || null, multiple: !!opts.multiple, tabindex: '-1', 'aria-hidden': 'true' });
     var zone = h('div', {
       class: 'drop-zone', tabindex: '0', role: 'button',
       'aria-label': (opts.label || 'Drop a file') + '. Press Enter to pick a file, or paste with Ctrl+V.'
@@ -222,10 +230,14 @@
       });
     }
 
+    /* multiple: every matching file goes to onFile in order; otherwise only the first. */
     function take(files) {
-      var file = Array.prototype.filter.call(files || [], matches)[0];
-      if (file) opts.onFile(file);
-      else if (opts.onError) opts.onError('That is not a supported file.');
+      var found = Array.prototype.filter.call(files || [], matches);
+      if (!found.length) {
+        if (opts.onError) opts.onError('That is not a supported file.');
+        return;
+      }
+      (opts.multiple ? found : found.slice(0, 1)).forEach(function (file) { opts.onFile(file); });
     }
 
     function onPaste(e) {
@@ -431,7 +443,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, dropZone: dropZone, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, dropZone: dropZone, iconButton: iconButton, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, textIO: textIO
   };
 })(window);
