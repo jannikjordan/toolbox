@@ -420,23 +420,28 @@ a.btn { text-decoration: none; }
 }
 .result-row__value { flex: 1; min-width: 0; font-size: var(--text-lg); word-break: break-all; }
 
-/* Home: one compact box per category, flowing into as many columns as fit */
-.tool-sections { columns: 220px; column-gap: var(--space-4); }
+/*
+ * Home: a grid of whole category boxes. A box is never split across columns (CSS columns did that
+ * and left empty box fragments). A long category (more than 6 tools) takes a full row and lists its
+ * tools in as many columns as fit, so the page still fits one screen.
+ */
+.tool-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
 .tool-section {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-bottom: var(--space-4);
   padding: var(--space-3) var(--space-2) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  break-inside: avoid;
 }
-/* A long category may continue in the next column (with its own box) so the page fits one screen. */
-.tool-section--long { break-inside: auto; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.tool-section__title { break-after: avoid; }
-.tool-card { break-inside: avoid; }
+.tool-section--long { grid-column: 1 / -1; }
+.tool-section--long .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); column-gap: var(--space-4); }
 .tool-section__title {
   display: flex;
   align-items: center;
