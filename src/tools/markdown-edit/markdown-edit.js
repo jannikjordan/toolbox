@@ -10,11 +10,50 @@
   var SAMPLE = '# Notes\n\nWrite **Markdown** on the left, or switch to *Rich text*.\n\n' +
     '- Lists, [links](https://example.com) and `code`\n- [x] Task lists\n\n| Tool | Status |\n| --- | --- |\n| Toolbox | ok |\n\n' +
     '> Everything stays in this browser.\n\n```sql\nSELECT 1;\n```\n';
-  var CLEAN = { FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'], FORBID_ATTR: ['style', 'class', 'id'] };
+  /* class is dropped by a hook below, except a code block's language-xyz, which turndown needs for the fence. */
+  var CLEAN = { FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select'], FORBID_ATTR: ['style', 'id'] };
+  var LANG_CLASS = /^language-[\w+#.-]{1,30}$/;
+  var BLOCK_EXIT = 'PRE,BLOCKQUOTE,TABLE,HR';
 
   function need(name, path) {
     if (!global[name]) throw new Error(name + ' (src/vendor/' + path + ') is not loaded');
     return global[name];
+  }
+
+  var hooked = false;
+  function purify() {
+    var DOMPurify = need('DOMPurify', 'dompurify');
+    if (!hooked) {
+      DOMPurify.addHook('uponSanitizeAttribute', function (node, data) {
+        if (data.attrName === 'class') data.keepAttr = node.nodeName === 'CODE' && LANG_CLASS.test(data.attrValue);
+      });
+      hooked = true;
+    }
+    return DOMPurify;
+  }
+
+  /* Link targets typed into the editor: web, mail, phone, anchors and relative paths. A bare domain gets https://. */
+  function safeUrl(value) {
+    var url = String(value || '').trim();
+    if (!url) return null;
+    if (/^(https?:\/\/|mailto:|tel:|#|\/|\.{1,2}\/)/i.test(url)) return url;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return null; // javascript:, data:, file: and friends
+    if (/^[^\s\/]+\.[a-z]{2,}(\/|$)/i.test(url)) return 'https://' + url;
+    return null;
+  }
+
+  /* Image sources: web URLs, relative paths and inline data images. */
+  function safeImageUrl(value) {
+    var url = String(value || '').trim();
+    if (/^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(url)) return url;
+    var link = safeUrl(url);
+    return link && !/^(mailto:|tel:|#)/i.test(link) ? link : null;
+  }
+
+  /* Code block language as typed ("C#", " sql ") to the class marked and turndown use. */
+  function langClass(lang) {
+    var clean = String(lang || '').trim().toLowerCase().replace(/\s+/g, '-');
+    return clean && LANG_CLASS.test('language-' + clean) ? 'language-' + clean : '';
   }
 
   /* Markdown to HTML text (not cleaned yet). GitHub flavour: tables, task lists, strikethrough. */
@@ -28,6 +67,23 @@
       var Service = need('TurndownService', 'turndown');
       turndown = new Service({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*', hr: '---' });
       if (global.turndownPluginGfm) turndown.use(global.turndownPluginGfm.gfm);
+      /* "- item" instead of turndown's "-   item", and one space after a task box. */
+      turndown.addRule('listItem', {
+        filter: 'li',
+        replacement: function (content, node) {
+          var parent = node.parentNode;
+          var index = Array.prototype.indexOf.call(parent.children, node);
+          var prefix = parent.nodeName === 'OL' ? (Number(parent.getAttribute('start') || 1) + index) + '. ' : '- ';
+          var indent = new Array(prefix.length + 1).join(' ');
+          content = content.replace(/^\n+/, '').replace(/\s+$/, '').replace(/\n/gm, '\n' + indent).replace(/^(\[[ x]\])[\s\u200b]*/, '$1 ');
+          return prefix + content + (node.nextSibling ? '\n' : '');
+        }
+      });
+      /* The editor keeps empty paragraphs as places to type; they are not content. */
+      turndown.addRule('emptyParagraph', {
+        filter: function (node) { return node.nodeName === 'P' && !node.textContent.replace(/[\s\u200b]/g, '') && !node.querySelector('img, input'); },
+        replacement: function () { return ''; }
+      });
       /* Remote images are shown as a note; keep them as Markdown images when converting back. */
       turndown.addRule('remoteImage', {
         filter: function (node) { return node.nodeName === 'SPAN' && node.hasAttribute('data-md-src'); },
@@ -36,7 +92,9 @@
         }
       });
     }
-    return turndown.turndown(html).replace(/\n{3,}/g, '\n\n').trim() + '\n';
+    // \u200b marks where the caret left inline code in the editor; it is not text.
+    var markdown = turndown.turndown(html).replace(/\u200b/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+    return markdown ? markdown + '\n' : '';
   }
 
   function isLocalSrc(src) {
@@ -45,22 +103,651 @@
 
   /* Cleaned DOM fragment ready to append: links open in a new tab, remote images become text. */
   function safeFragment(html) {
-    var frag = need('DOMPurify', 'dompurify').sanitize(html, Object.assign({ RETURN_DOM_FRAGMENT: true }, CLEAN));
+    var frag = purify().sanitize(html, Object.assign({ RETURN_DOM_FRAGMENT: true }, CLEAN));
     Array.prototype.forEach.call(frag.querySelectorAll('a[href]'), function (a) {
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener noreferrer');
     });
     Array.prototype.forEach.call(frag.querySelectorAll('img'), function (img) {
       if (isLocalSrc(img.getAttribute('src'))) return;
-      var note = document.createElement('span');
-      note.className = 'md-image-note';
-      note.textContent = '[image: ' + (img.getAttribute('alt') || img.getAttribute('src') || '') + ']';
-      note.setAttribute('data-md-src', img.getAttribute('src') || '');
-      note.setAttribute('data-md-alt', img.getAttribute('alt') || '');
-      note.setAttribute('contenteditable', 'false');
-      img.replaceWith(note);
+      img.replaceWith(imageNote(img.getAttribute('src') || '', img.getAttribute('alt') || ''));
     });
     return frag;
+  }
+
+  function imageNote(src, alt) {
+    var note = document.createElement('span');
+    note.className = 'md-image-note';
+    note.textContent = '[image: ' + (alt || src) + ']';
+    note.setAttribute('data-md-src', src);
+    note.setAttribute('data-md-alt', alt);
+    note.setAttribute('contenteditable', 'false');
+    return note;
+  }
+
+  /*
+   * contenteditable editor with a Markdown-shaped toolbar. Browsers give no way out of a code block,
+   * quote or table at the end of the text, so this keeps an empty paragraph after them and handles
+   * Enter itself there. Code blocks hold plain "\n" text (not <br>), so turndown keeps the line breaks.
+   */
+  function createRichEditor(ui, onChange) {
+    var h = ui.h;
+    var el = h('div', { class: 'rich-editor md-body', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Rich text', spellcheck: 'true' });
+    var saved = null;
+    var buttons = {};
+
+    function selection() { return document.getSelection(); }
+    function range() {
+      var sel = selection();
+      return sel && sel.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
+    }
+    function nodeAtCaret() { var r = range(); return r && r.startContainer; }
+    function closest(node, selector) {
+      var target = node && (node.nodeType === 1 ? node : node.parentElement);
+      target = target && target.closest(selector);
+      return target && target !== el && el.contains(target) ? target : null;
+    }
+    function topBlock(node) {
+      while (node && node.parentNode && node.parentNode !== el) node = node.parentNode;
+      return node && node.parentNode === el ? node : null;
+    }
+    function caretTo(node, atEnd) {
+      var r = document.createRange();
+      r.selectNodeContents(node);
+      r.collapse(!atEnd);
+      var sel = selection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+    function caretAt(node, offset) {
+      var r = document.createRange();
+      r.setStart(node, offset);
+      r.collapse(true);
+      selection().removeAllRanges();
+      selection().addRange(r);
+    }
+    function emptyParagraph() { return h('p', {}, h('br')); }
+    function isBlank(node) { return !node.textContent.replace(/[\s\u200b]/g, ''); }
+    function changed() { tidy(); onChange(); refresh(); }
+
+    /* Text before and after the caret inside one element. */
+    function around(block) {
+      var r = range();
+      var before = document.createRange();
+      before.selectNodeContents(block);
+      before.setEnd(r.startContainer, r.startOffset);
+      var after = document.createRange();
+      after.selectNodeContents(block);
+      after.setStart(r.endContainer, r.endOffset);
+      return { before: before.toString(), after: after.toString() };
+    }
+
+    function codeOf(pre) {
+      var code = pre.querySelector('code');
+      if (!code) {
+        code = h('code');
+        while (pre.firstChild) code.appendChild(pre.firstChild);
+        pre.appendChild(code);
+      }
+      return code;
+    }
+
+    /* Keeps the DOM in the shape the converter expects, and leaves a line to type in after the last block. */
+    function tidy() {
+      Array.prototype.forEach.call(el.querySelectorAll('pre'), function (pre) {
+        var code = codeOf(pre);
+        Array.prototype.forEach.call(code.querySelectorAll('br'), function (br) { br.replaceWith('\n'); });
+        // A trailing newline is never drawn, so it keeps the caret's last line visible.
+        if (!/\n$/.test(code.textContent)) code.appendChild(document.createTextNode('\n'));
+      });
+      Array.prototype.forEach.call(el.querySelectorAll('input[type="checkbox"]'), function (box) { box.removeAttribute('disabled'); });
+      // Chrome sometimes wraps a new list or table in the paragraph it came from; lift it out.
+      var r = range(), caret = r && [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
+      var lifted = false;
+      Array.prototype.forEach.call(el.querySelectorAll(':scope > p, :scope > div'), function (wrap) {
+        if (!wrap.querySelector(':scope > ul, :scope > ol, :scope > table, :scope > pre, :scope > blockquote')) return;
+        while (wrap.firstChild) wrap.before(wrap.firstChild);
+        wrap.remove();
+        lifted = true;
+      });
+      // Moving nodes drops the selection; put the caret back where it was.
+      if (lifted && caret && el.contains(caret[0]) && el.contains(caret[2])) {
+        var back = document.createRange();
+        back.setStart(caret[0], caret[1]);
+        back.setEnd(caret[2], caret[3]);
+        selection().removeAllRanges();
+        selection().addRange(back);
+      }
+      var last = el.lastElementChild;
+      if (!last || last.matches(BLOCK_EXIT)) el.appendChild(emptyParagraph());
+    }
+
+    function exitAfter(block) {
+      var next = block.nextElementSibling;
+      var p = next && next.nodeName === 'P' && !next.textContent.trim() ? next : emptyParagraph();
+      if (p !== next) block.after(p);
+      caretTo(p, false);
+      changed();
+    }
+    function exitBefore(block) {
+      var p = emptyParagraph();
+      block.before(p);
+      caretTo(p, false);
+      changed();
+    }
+
+    function insertNewline() {
+      var r = range();
+      r.deleteContents();
+      var text = document.createTextNode('\n');
+      r.insertNode(text);
+      caretAt(text, 1);
+      changed();
+    }
+
+    /* Enter on an empty last line leaves a quote: the line is either empty markup or ends in <br>. */
+    function onEmptyLastLine(block) {
+      var text = around(block);
+      if (text.after.trim() !== '') return false;
+      if (text.before === '' || /\n$/.test(text.before)) return true;
+      var r = range();
+      var node = r.startContainer;
+      if (node !== block && node.nodeType === 1 && node.textContent === '') return true;
+      var prev = node.nodeType === 1 ? node.childNodes[r.startOffset - 1] : (r.startOffset === 0 ? node.previousSibling : null);
+      return !!prev && prev.nodeName === 'BR';
+    }
+
+    function dropTrailingEmptyLine(block) {
+      var last = block.lastChild;
+      while (last && (last.nodeName === 'BR' || !last.textContent.trim())) {
+        block.removeChild(last);
+        last = block.lastChild;
+      }
+    }
+
+    function cellMove(cell, step) {
+      var cells = Array.prototype.slice.call(closest(cell, 'table').querySelectorAll('th, td'));
+      var next = cells[cells.indexOf(cell) + step];
+      if (!next && step > 0) { addRow(); next = closest(cell, 'table').querySelector('tr:last-child > *'); }
+      if (next) selectContents(next);
+    }
+    function selectContents(node) {
+      var r = document.createRange();
+      r.selectNodeContents(node);
+      selection().removeAllRanges();
+      selection().addRange(r);
+    }
+
+    el.addEventListener('keydown', function (e) {
+      var node = nodeAtCaret();
+      if (!node) return;
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); openLink(); return; }
+      var pre = closest(node, 'pre');
+      var quote = closest(node, 'blockquote');
+      var cell = closest(node, 'th, td');
+      var task = closest(node, 'li');
+      if (task && !task.querySelector(':scope > input[type="checkbox"]')) task = null;
+
+      if (e.key === 'Enter' && mod) {
+        var block = topBlock(node);
+        if (block) { e.preventDefault(); exitAfter(block); }
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+        if (pre) {
+          e.preventDefault();
+          var text = around(codeOf(pre));
+          if (text.after === '' && /\n$/.test(text.before)) {
+            // Caret sits after the hidden last newline; step back in front of it.
+            var tail = codeOf(pre).lastChild;
+            if (tail && tail.nodeType === 3) { caretAt(tail, tail.length - 1); text = around(codeOf(pre)); }
+          }
+          if (/\n$/.test(text.before) && /^\n?$/.test(text.after)) {
+            var code = codeOf(pre);
+            code.textContent = text.before;
+            exitAfter(pre);
+          } else {
+            insertNewline();
+          }
+        } else if (cell) {
+          e.preventDefault();
+          var row = cell.parentNode, index = Array.prototype.indexOf.call(row.children, cell);
+          var below = row.nextElementSibling || (row.parentNode.nodeName === 'THEAD' && closest(row, 'table').querySelector('tbody tr'));
+          if (!below) { addRow(); below = closest(cell, 'table').querySelector('tr:last-child'); }
+          caretTo(below.children[index] || below.lastElementChild, true);
+        } else if (quote && onEmptyLastLine(quote)) {
+          e.preventDefault();
+          dropTrailingEmptyLine(quote);
+          if (!quote.textContent.trim()) quote.replaceWith(emptyParagraph()); else exitAfter(quote);
+          changed();
+        } else if (task && isBlank(task)) {
+          // Empty task item: leave the list, like Enter on an empty bullet.
+          e.preventDefault();
+          var list = task.parentNode;
+          task.remove();
+          if (!list.children.length) list.replaceWith(emptyParagraph()); else exitAfter(list);
+          changed();
+        } else if (task) {
+          // Split the item here and give the new one a box too.
+          e.preventDefault();
+          var r = range();
+          r.deleteContents();
+          var rest = document.createRange();
+          rest.setStart(r.startContainer, r.startOffset);
+          rest.setEnd(task, task.childNodes.length);
+          var li = h('li', {}, rest.extractContents());
+          task.after(li);
+          addBox(li, true);
+          changed();
+        }
+        return;
+      }
+      if (e.key === 'Tab' && cell) { e.preventDefault(); cellMove(cell, e.shiftKey ? -1 : 1); return; }
+      // ArrowUp at the very start of a first code block, quote or table makes room above it.
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && !e.shiftKey) {
+        var first = topBlock(node);
+        if (first && first === el.firstElementChild && first.matches(BLOCK_EXIT) && around(first).before === '') { e.preventDefault(); exitBefore(first); }
+        return;
+      }
+      // ArrowRight at the end of inline code that ends its line: step out of the code.
+      if (e.key === 'ArrowRight' && !e.shiftKey) {
+        var inline = !pre && closest(node, 'code');
+        if (inline && around(inline).after === '' && !(inline.nextSibling && inline.nextSibling.textContent)) {
+          e.preventDefault();
+          var space = document.createTextNode('\u200b');
+          inline.after(space);
+          caretAt(space, 1);
+        }
+      }
+    });
+
+    /* Task boxes: browsers do not toggle checkboxes inside editable text, so do it here. */
+    el.addEventListener('mousedown', function (e) {
+      if (e.target.matches && e.target.matches('li > input[type="checkbox"]')) e.preventDefault();
+    });
+    el.addEventListener('click', function (e) {
+      var box = e.target;
+      if (!box.matches || !box.matches('li > input[type="checkbox"]')) return;
+      e.preventDefault();
+      if (box.hasAttribute('checked')) box.removeAttribute('checked'); else box.setAttribute('checked', '');
+      box.checked = box.hasAttribute('checked');
+      changed();
+    });
+
+    el.addEventListener('input', function () { tidy(); onChange(); });
+    /* Pasted web pages bring styles and scripts: keep only clean structure. */
+    el.addEventListener('paste', function (e) {
+      var data = e.clipboardData;
+      if (!data) return;
+      var html = data.getData('text/html');
+      if (closest(nodeAtCaret(), 'pre') || !html) {
+        // Inside code, or plain text: insert text only.
+        e.preventDefault();
+        var text = data.getData('text/plain');
+        if (closest(nodeAtCaret(), 'pre')) { var r = range(); r.deleteContents(); var t = document.createTextNode(text); r.insertNode(t); caretAt(t, t.length); changed(); }
+        else document.execCommand('insertText', false, text);
+        return;
+      }
+      e.preventDefault();
+      document.execCommand('insertHTML', false, purify().sanitize(html, CLEAN));
+    });
+
+    function remember() { var r = range(); if (r) saved = r.cloneRange(); }
+    /* Toolbar buttons keep the selection; the block select and the link form take it away, so put it back. */
+    function restore() {
+      var current = range();
+      if (document.activeElement !== el) el.focus();
+      var r = current || (saved && el.contains(saved.startContainer) ? saved : null);
+      if (r) { selection().removeAllRanges(); selection().addRange(r); }
+    }
+    ['keyup', 'mouseup', 'input'].forEach(function (type) { el.addEventListener(type, remember); });
+    // Enter makes <p>, not Chrome's default <div>.
+    el.addEventListener('focus', function () { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (err) { /* older browsers */ } });
+    function exec(name, value) {
+      restore();
+      document.execCommand(name, false, value || null);
+      changed();
+    }
+
+    function setBlock(tag) {
+      restore();
+      var pre = closest(nodeAtCaret(), 'pre');
+      if (pre) { codeToParagraphs(pre); restore(); }
+      document.execCommand('formatBlock', false, '<' + tag + '>');
+      changed();
+    }
+
+    function codeToParagraphs(pre) {
+      var lines = codeOf(pre).textContent.replace(/\n$/, '').split('\n');
+      var paragraphs = lines.map(function (line) { return line ? h('p', {}, line) : emptyParagraph(); });
+      paragraphs.forEach(function (p) { pre.before(p); });
+      pre.remove();
+      caretTo(paragraphs[0], true);
+      saved = range() && range().cloneRange();
+    }
+
+    /* Selected top-level blocks become one code block; a code block becomes paragraphs again. */
+    function toggleCodeBlock() {
+      restore();
+      var r = range();
+      if (!r) return;
+      var pre = closest(r.startContainer, 'pre');
+      if (pre) { codeToParagraphs(pre); changed(); return; }
+      var first = topBlock(r.startContainer), last = topBlock(r.endContainer) || first;
+      var block = h('pre', {}, h('code'));
+      if (!first) { el.appendChild(block); } else {
+        var lines = [], node = first;
+        while (node) {
+          lines.push(node.innerText.replace(/\n$/, ''));
+          if (node === last) break;
+          node = node.nextElementSibling;
+        }
+        first.before(block);
+        for (node = first; node;) { var next = node === last ? null : node.nextElementSibling; node.remove(); node = next; }
+        block.firstChild.textContent = lines.join('\n').replace(/^\n+$/, '');
+      }
+      var code = block.firstChild;
+      code.textContent += '\n';
+      caretAt(code.firstChild, code.firstChild.length - 1);
+      changed();
+    }
+
+    function toggleQuote() {
+      restore();
+      var quote = closest(nodeAtCaret(), 'blockquote');
+      if (!quote) { document.execCommand('formatBlock', false, '<blockquote>'); changed(); return; }
+      var parts = [], loose = [];
+      function flush() { if (loose.length) { parts.push(h('p', {}, loose)); loose = []; } }
+      Array.prototype.slice.call(quote.childNodes).forEach(function (child) {
+        if (child.nodeType === 1 && /^(P|DIV|H[1-6]|UL|OL|PRE|TABLE)$/.test(child.nodeName)) { flush(); parts.push(child); }
+        else if (child.nodeName === 'BR') flush();
+        else loose.push(child);
+      });
+      flush();
+      parts.forEach(function (part) { quote.before(part); });
+      quote.remove();
+      if (parts[0]) caretTo(parts[0], true);
+      changed();
+    }
+
+    function toggleInlineCode() {
+      restore();
+      var r = range();
+      if (!r) return;
+      var code = !closest(r.startContainer, 'pre') && closest(r.startContainer, 'code');
+      if (code) {
+        var text = document.createTextNode(code.textContent);
+        code.replaceWith(text);
+        caretAt(text, text.length);
+      } else {
+        var inner = r.toString() || 'code';
+        var el2 = h('code', {}, inner);
+        r.deleteContents();
+        r.insertNode(el2);
+        selectContents(el2);
+      }
+      changed();
+    }
+
+    function toggleTask() {
+      restore();
+      var li = closest(nodeAtCaret(), 'li');
+      if (!li) { document.execCommand('insertUnorderedList'); li = closest(nodeAtCaret(), 'li'); }
+      if (!li) return;
+      var box = li.querySelector(':scope > input[type="checkbox"]');
+      if (box) box.remove(); else addBox(li, !li.textContent.trim());
+      changed();
+    }
+
+    /* Box first, then a zero-width space so the caret has a place after the box (dropped on save). */
+    function addBox(li, moveCaret) {
+      var gap = document.createTextNode(/^\s/.test(li.textContent) ? '' : '\u200b');
+      li.insertBefore(gap, li.firstChild);
+      li.insertBefore(h('input', { type: 'checkbox' }), gap);
+      if (moveCaret) caretAt(gap, gap.length);
+    }
+
+    function insertBlock(block) {
+      restore();
+      var at = topBlock(nodeAtCaret());
+      if (at && at.nodeName === 'P' && !at.textContent.trim()) at.replaceWith(block);
+      else if (at) at.after(block);
+      else el.appendChild(block);
+      tidy();
+      return block;
+    }
+
+    function insertTable() {
+      var cols = [1, 2, 3];
+      var table = h('table', {}, [
+        h('thead', {}, h('tr', {}, cols.map(function (n) { return h('th', {}, 'Column ' + n); }))),
+        h('tbody', {}, h('tr', {}, cols.map(function () { return h('td', {}, h('br')); })))
+      ]);
+      insertBlock(table);
+      selectContents(table.querySelector('th'));
+      changed();
+    }
+
+    function currentCell() { restore(); return closest(nodeAtCaret(), 'th, td'); }
+    function addRow() {
+      var cell = closest(nodeAtCaret(), 'th, td') || currentCell();
+      if (!cell) return;
+      var table = closest(cell, 'table'), row = cell.parentNode;
+      var width = table.querySelector('tr').children.length;
+      var fresh = h('tr', {}, Array.apply(null, Array(width)).map(function () { return h('td', {}, h('br')); }));
+      if (row.parentNode.nodeName === 'THEAD') {
+        var body = table.querySelector('tbody') || table.appendChild(h('tbody'));
+        body.insertBefore(fresh, body.firstChild);
+      } else row.after(fresh);
+      caretTo(fresh.children[Array.prototype.indexOf.call(row.children, cell)] || fresh.firstChild, false);
+      changed();
+    }
+    function addColumn() {
+      var cell = currentCell();
+      if (!cell) return;
+      var index = Array.prototype.indexOf.call(cell.parentNode.children, cell);
+      Array.prototype.forEach.call(closest(cell, 'table').querySelectorAll('tr'), function (tr) {
+        var isHead = tr.parentNode.nodeName === 'THEAD';
+        var fresh = h(isHead ? 'th' : 'td', {}, isHead ? 'Column' : h('br'));
+        var ref = tr.children[index];
+        if (ref) ref.after(fresh); else tr.appendChild(fresh);
+      });
+      changed();
+    }
+    function deleteRow() {
+      var cell = currentCell();
+      if (!cell) return;
+      var table = closest(cell, 'table'), row = cell.parentNode;
+      // Markdown tables need a header row; deleting it removes the table.
+      if (row.parentNode.nodeName === 'THEAD' || table.querySelectorAll('tr').length < 2) { removeTable(table); return; }
+      var next = row.nextElementSibling || row.previousElementSibling || table.querySelector('tr');
+      row.remove();
+      caretTo(next.firstElementChild, true);
+      changed();
+    }
+    function deleteColumn() {
+      var cell = currentCell();
+      if (!cell) return;
+      var table = closest(cell, 'table');
+      var index = Array.prototype.indexOf.call(cell.parentNode.children, cell);
+      if (cell.parentNode.children.length < 2) { removeTable(table); return; }
+      Array.prototype.forEach.call(table.querySelectorAll('tr'), function (tr) { if (tr.children[index]) tr.children[index].remove(); });
+      caretTo(table.querySelector('tr').children[Math.max(0, index - 1)], true);
+      changed();
+    }
+    function removeTable(table) {
+      var p = emptyParagraph();
+      table.replaceWith(p);
+      caretTo(p, false);
+      changed();
+    }
+
+    /* Link and image use an inline form instead of prompt(), which some browsers block. */
+    var form = { kind: null };
+    var urlInput = h('input', { class: 'input', type: 'url', placeholder: 'https://', 'aria-label': 'Link address', spellcheck: 'false' });
+    var altInput = h('input', { class: 'input', type: 'text', placeholder: 'Description (alt text)', 'aria-label': 'Image description' });
+    var formNote = h('span', { class: 'muted' });
+    var removeLink = ui.button({ label: 'Remove link', variant: 'ghost', size: 'sm', onClick: function () { closeForm(); exec('unlink'); } });
+    var formRow = h('div', { class: 'toolbar toolbar--tight rich-context', hidden: true }, [
+      urlInput, altInput,
+      ui.button({ label: 'Apply', variant: 'primary', size: 'sm', onClick: applyForm }),
+      removeLink,
+      ui.button({ label: 'Cancel', variant: 'ghost', size: 'sm', onClick: function () { closeForm(); restore(); } }),
+      formNote
+    ]);
+    [urlInput, altInput].forEach(function (input) {
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); applyForm(); }
+        if (e.key === 'Escape') { e.preventDefault(); closeForm(); restore(); }
+      });
+    });
+
+    function openForm(kind) {
+      remember();
+      form.kind = kind;
+      var link = closest(nodeAtCaret(), 'a');
+      urlInput.value = kind === 'link' && link ? link.getAttribute('href') : '';
+      urlInput.setAttribute('aria-label', kind === 'link' ? 'Link address' : 'Image address');
+      altInput.value = kind === 'image' && saved ? saved.toString() : '';
+      altInput.hidden = kind !== 'image';
+      removeLink.hidden = !(kind === 'link' && link);
+      formNote.textContent = kind === 'image' ? 'Images from the web are not loaded here (privacy); they stay in the Markdown.' : '';
+      formRow.hidden = false;
+      urlInput.focus();
+    }
+    function openLink() { openForm('link'); }
+    function closeForm() { formRow.hidden = true; form.kind = null; }
+
+    function applyForm() {
+      var isImage = form.kind === 'image';
+      var url = isImage ? safeImageUrl(urlInput.value) : safeUrl(urlInput.value);
+      if (!url) { formNote.textContent = 'Enter a web address (https://...), mailto: or a relative path.'; urlInput.focus(); return; }
+      closeForm();
+      restore();
+      var r = range();
+      if (isImage) {
+        var image = isLocalSrc(url) ? h('img', { src: url, alt: altInput.value }) : imageNote(url, altInput.value.trim());
+        if (r) { r.deleteContents(); r.insertNode(image); caretAt(image.parentNode, Array.prototype.indexOf.call(image.parentNode.childNodes, image) + 1); } else el.appendChild(image);
+        changed();
+        return;
+      }
+      var link = closest(nodeAtCaret(), 'a');
+      if (link) link.setAttribute('href', url);
+      else if (r && !r.collapsed) document.execCommand('createLink', false, url);
+      else if (r) { var a = h('a', { href: url }, url); r.insertNode(a); caretAt(a.parentNode, Array.prototype.indexOf.call(a.parentNode.childNodes, a) + 1); }
+      changed();
+    }
+
+    function tool(name, opts) {
+      var btn = ui.iconButton({ label: opts.label, title: opts.title, icon: opts.icon, text: opts.text, textClass: opts.textClass, size: 'sm', toggle: opts.toggle, onClick: opts.run });
+      btn.classList.add('icon-btn--flat');
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection in the editor
+      buttons[name] = btn;
+      return btn;
+    }
+    function sep() { return h('span', { class: 'toolbar__sep', 'aria-hidden': 'true' }); }
+
+    var blockSelect = h('select', { class: 'input select', 'aria-label': 'Block type', title: 'Block type' },
+      [['p', 'Paragraph'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['h3', 'Heading 3'], ['h4', 'Heading 4'], ['h5', 'Heading 5'], ['h6', 'Heading 6']]
+        .map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+    blockSelect.addEventListener('mousedown', remember);
+    blockSelect.addEventListener('focus', remember);
+    blockSelect.addEventListener('change', function () { setBlock(blockSelect.value); });
+
+    var bar = h('div', { class: 'toolbar toolbar--tight rich-bar', role: 'toolbar', 'aria-label': 'Formatting' }, [
+      blockSelect, sep(),
+      tool('bold', { label: 'Bold', title: 'Bold (Ctrl+B)', text: 'B', textClass: 'icon-btn__text--b', toggle: true, run: function () { exec('bold'); } }),
+      tool('italic', { label: 'Italic', title: 'Italic (Ctrl+I)', text: 'I', textClass: 'icon-btn__text--i', toggle: true, run: function () { exec('italic'); } }),
+      tool('strike', { label: 'Strikethrough', text: 'S', textClass: 'icon-btn__text--s', toggle: true, run: function () { exec('strikeThrough'); } }),
+      tool('code', { label: 'Inline code', icon: 'code', toggle: true, run: toggleInlineCode }),
+      tool('link', { label: 'Link', title: 'Link (Ctrl+K)', icon: 'link', toggle: true, run: openLink }),
+      tool('image', { label: 'Image by address', icon: 'image', run: function () { openForm('image'); } }),
+      sep(),
+      tool('ul', { label: 'Bullet list', icon: 'list', toggle: true, run: function () { exec('insertUnorderedList'); } }),
+      tool('ol', { label: 'Numbered list', icon: 'list-ordered', toggle: true, run: function () { exec('insertOrderedList'); } }),
+      tool('task', { label: 'Task list', icon: 'list-todo', toggle: true, run: toggleTask }),
+      tool('quote', { label: 'Quote', icon: 'text-quote', toggle: true, run: toggleQuote }),
+      tool('pre', { label: 'Code block', icon: 'square-code', toggle: true, run: toggleCodeBlock }),
+      tool('table', { label: 'Table', icon: 'table', run: insertTable }),
+      tool('hr', { label: 'Horizontal rule', icon: 'separator-horizontal', run: function () { exec('insertHorizontalRule'); } }),
+      sep(),
+      tool('clear', { label: 'Clear formatting', icon: 'remove-formatting', run: function () { exec('removeFormat'); exec('unlink'); } })
+    ]);
+
+    /* Row with tools for the block under the caret: code language, table rows and columns. */
+    var lang = h('input', { class: 'input', type: 'text', placeholder: 'Language, e.g. sql', 'aria-label': 'Code language', spellcheck: 'false' });
+    lang.addEventListener('focus', remember);
+    lang.addEventListener('input', function () {
+      var pre = saved && closest(saved.startContainer, 'pre');
+      if (!pre) return;
+      var code = codeOf(pre);
+      var cls = langClass(lang.value);
+      if (cls) code.className = cls; else code.removeAttribute('class');
+      onChange();
+    });
+    var hint = h('span', { class: 'muted' });
+    var codeRow = h('div', { class: 'toolbar toolbar--tight rich-context', hidden: true }, [lang, hint]);
+    var tableRow = h('div', { class: 'toolbar toolbar--tight rich-context', hidden: true }, [
+      tool('addRow', { label: 'Add row below', icon: 'between-horizontal-end', run: addRow }),
+      tool('addCol', { label: 'Add column right', icon: 'between-vertical-end', run: addColumn }),
+      tool('delRow', { label: 'Delete row', text: '−R', textClass: 'icon-btn__text--h', run: deleteRow }),
+      tool('delCol', { label: 'Delete column', text: '−C', textClass: 'icon-btn__text--h', run: deleteColumn }),
+      tool('delTable', { label: 'Delete table', icon: 'trash', run: function () { var c = currentCell(); if (c) removeTable(closest(c, 'table')); } }),
+      h('span', { class: 'muted' }, 'Tab: next cell. Enter: cell below. Ctrl+Enter: leave the table.')
+    ]);
+
+    function press(name, on) { if (buttons[name]) buttons[name].setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    function state(name) { try { return document.queryCommandState(name); } catch (err) { return false; } }
+
+    /* Mirrors the caret position in the toolbar: active formats, block type, context rows. */
+    function refresh() {
+      var node = nodeAtCaret();
+      if (!node) return;
+      remember();
+      var pre = closest(node, 'pre'), cell = closest(node, 'th, td'), quote = closest(node, 'blockquote');
+      var li = closest(node, 'li');
+      press('bold', state('bold'));
+      press('italic', state('italic'));
+      press('strike', state('strikeThrough'));
+      press('code', !pre && !!closest(node, 'code'));
+      press('link', !!closest(node, 'a'));
+      press('ul', !!li && li.parentNode.nodeName === 'UL' && !li.querySelector(':scope > input[type="checkbox"]'));
+      press('ol', !!li && li.parentNode.nodeName === 'OL');
+      press('task', !!li && !!li.querySelector(':scope > input[type="checkbox"]'));
+      press('quote', !!quote);
+      press('pre', !!pre);
+      var heading = closest(node, 'h1, h2, h3, h4, h5, h6');
+      blockSelect.value = heading ? heading.nodeName.toLowerCase() : 'p';
+      blockSelect.disabled = !!pre || !!cell;
+      codeRow.hidden = !pre && !quote;
+      lang.hidden = !pre;
+      if (pre && document.activeElement !== lang) {
+        var m = /language-(\S+)/.exec(codeOf(pre).className || '');
+        lang.value = m ? m[1] : '';
+      }
+      hint.textContent = pre ? 'Enter: new line. Enter on an empty last line or Ctrl+Enter: leave the code block.'
+        : 'Enter on an empty line or Ctrl+Enter: leave the quote.';
+      tableRow.hidden = !cell;
+    }
+    function onSelection() { if (range()) refresh(); }
+    document.addEventListener('selectionchange', onSelection);
+
+    return {
+      el: el,
+      bars: [bar, formRow, codeRow, tableRow],
+      fill: function (fragment) {
+        el.textContent = '';
+        el.appendChild(fragment);
+        tidy();
+      },
+      setHidden: function (hidden) {
+        el.hidden = hidden;
+        bar.hidden = hidden;
+        if (hidden) { formRow.hidden = true; codeRow.hidden = true; tableRow.hidden = true; }
+      },
+      destroy: function () { document.removeEventListener('selectionchange', onSelection); }
+    };
   }
 
   global.Toolbox.register({
@@ -70,8 +757,8 @@
     category: 'text',
     icon: 'file-text',
     description: 'Write Markdown or rich text with a live preview. Copy as Markdown or HTML, open and save .md files.',
-    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes'],
-    logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc },
+    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'gfm', 'table', 'task list'],
+    logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc, safeUrl: safeUrl, safeImageUrl: safeImageUrl, langClass: langClass },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
@@ -82,7 +769,14 @@
         state.text = source.value;
         later(function () { save(); preview(); });
       } });
-      var rich = h('div', { class: 'rich-editor md-body', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Rich text', spellcheck: 'true' });
+      var rich = createRichEditor(ui, function () {
+        later(function () {
+          state.text = toMarkdown(rich.el.innerHTML);
+          source.value = state.text;
+          save();
+          preview();
+        });
+      });
       var view = h('div', { class: 'md-body md-preview', 'aria-live': 'off' });
       var meta = h('span', { class: 'muted' });
 
@@ -102,53 +796,13 @@
         view.appendChild(safeFragment(toHtml(state.text)));
       }
 
-      function fillRich() {
-        rich.textContent = '';
-        rich.appendChild(safeFragment(toHtml(state.text)));
-      }
-
-      rich.addEventListener('input', function () {
-        later(function () {
-          state.text = toMarkdown(rich.innerHTML);
-          source.value = state.text;
-          save();
-          preview();
-        });
-      });
-      /* Pasted web pages bring styles and scripts: keep only clean structure. */
-      rich.addEventListener('paste', function (e) {
-        var html = e.clipboardData && e.clipboardData.getData('text/html');
-        if (!html) return;
-        e.preventDefault();
-        document.execCommand('insertHTML', false, global.DOMPurify.sanitize(html, CLEAN));
-      });
-
-      function command(name, value) {
-        rich.focus();
-        document.execCommand(name, false, value || null);
-      }
-
-      var richBar = ui.toolbar([
-        ['Bold', 'B', 'bold'], ['Italic', 'I', 'italic'], ['Strikethrough', 'S', 'strikeThrough'],
-        ['Heading 1', 'H1', 'formatBlock', 'h1'], ['Heading 2', 'H2', 'formatBlock', 'h2'], ['Heading 3', 'H3', 'formatBlock', 'h3'],
-        ['Paragraph', '¶', 'formatBlock', 'p'], ['Bullet list', '• List', 'insertUnorderedList'], ['Numbered list', '1. List', 'insertOrderedList'],
-        ['Quote', 'Quote', 'formatBlock', 'blockquote'], ['Code block', 'Code', 'formatBlock', 'pre']
-      ].map(function (b) {
-        var btn = ui.button({ label: b[1], ariaLabel: b[0], variant: 'ghost', size: 'sm', onClick: function () { command(b[2], b[3]); } });
-        btn.setAttribute('title', b[0]);
-        btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the selection in the editor
-        return btn;
-      }));
-      richBar.classList.add('toolbar--tight');
-
       function setMode(mode) {
         state.mode = mode;
         store.write('markdown-edit.mode', mode);
         var isRich = mode === 'rich';
-        if (isRich) fillRich();
+        if (isRich) rich.fill(safeFragment(toHtml(state.text)));
         source.hidden = isRich;
-        rich.hidden = !isRich;
-        richBar.hidden = !isRich;
+        rich.setHidden(!isRich);
       }
 
       var mode = ui.segmented({
@@ -163,14 +817,14 @@
         source.value = text;
         save();
         preview();
-        if (state.mode === 'rich') fillRich();
+        if (state.mode === 'rich') rich.fill(safeFragment(toHtml(state.text)));
       }
 
-      var editPanel = ui.panel({ title: 'Editor', fill: true, body: [richBar, source, rich], actions: mode.el });
+      var editPanel = ui.panel({ title: 'Editor', fill: true, body: rich.bars.concat([source, rich.el]), actions: mode.el });
       var viewPanel = ui.panel({ title: 'Preview', fill: true, body: view });
       container.appendChild(ui.toolbar([
         ui.copyButton(function () { return state.text; }, { label: 'Copy Markdown', variant: 'secondary' }),
-        ui.copyButton(function () { return global.DOMPurify.sanitize(toHtml(state.text), CLEAN); }, { label: 'Copy HTML', variant: 'secondary' }),
+        ui.copyButton(function () { return purify().sanitize(toHtml(state.text), CLEAN); }, { label: 'Copy HTML', variant: 'secondary' }),
         ui.fileButton({ label: 'Open .md', accept: '.md,.markdown,.txt,text/markdown,text/plain', size: 'sm', onText: loadText }),
         ui.button({ label: 'Save .md', icon: 'download', size: 'sm', onClick: function () {
           ui.download('notes.md', state.text, 'text/markdown;charset=utf-8');
@@ -183,7 +837,7 @@
       save();
       preview();
       setMode(state.mode);
-      return function () { clearTimeout(timer); };
+      return function () { clearTimeout(timer); rich.destroy(); };
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

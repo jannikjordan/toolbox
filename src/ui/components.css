@@ -99,6 +99,15 @@ a.btn { text-decoration: none; }
   color: var(--color-text-2);
   cursor: pointer;
 }
+/* Borderless variant for editor toolbars; aria-pressed="true" marks an active format. */
+.icon-btn--flat { border-color: transparent; background: transparent; }
+.icon-btn--flat:hover { border-color: transparent; background: var(--color-surface-2); }
+.icon-btn[aria-pressed="true"] { border-color: transparent; background: var(--color-accent-soft); color: var(--color-accent-text); }
+.icon-btn__text { font-size: var(--text-sm); line-height: 1; }
+.icon-btn__text--b { font-weight: 800; }
+.icon-btn__text--i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-size: var(--text-md); }
+.icon-btn__text--s { text-decoration: line-through; }
+.icon-btn__text--h { font-weight: 700; font-size: var(--text-xs); }
 
 /* Segmented control */
 .segmented {
@@ -442,6 +451,16 @@ a.btn { text-decoration: none; }
 }
 .rich-editor:focus { outline: none; }
 .toolbar--tight { gap: var(--space-1); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border-soft); }
+.toolbar__sep { align-self: stretch; width: 1px; margin: var(--space-1) var(--space-1); background: var(--color-border-soft); }
+.toolbar--tight > .select { width: auto; min-height: 28px; padding-top: 2px; padding-bottom: 2px; font-size: var(--text-sm); }
+.toolbar--tight > .input { width: auto; flex: 1; min-width: 140px; max-width: 360px; min-height: 28px; font-size: var(--text-sm); }
+/* Rich editor: toolbar stays visible while the text scrolls; context row shows tools for the block under the caret. */
+.rich-bar { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
+.rich-context { background: var(--color-surface-2); }
+.rich-context .muted { font-size: var(--text-xs); }
+.rich-editor pre { white-space: pre; }
+.rich-editor li > input[type="checkbox"] { cursor: pointer; }
+.rich-editor .md-image-note { padding: 0 0.3em; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
 
 /* Text diff */
 .diff { overflow: auto; max-height: max(320px, calc(100vh - 240px)); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.55; }
