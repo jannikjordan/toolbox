@@ -2,12 +2,12 @@
 
 Small browser tools that run fully offline. Nothing is uploaded.
 
-**Tools:** Case converter, Base64, URL encode, Markdown tree, Random string.
+**Tools:** Base64, Case converter, Line wrapper, Markdown tree, Random string, SQL formatter, URL encode.
 
 ## Use
 
 - **Locally:** download the zip from [Releases](../../releases), unzip, double-click `index.html`. No install, no Node.
-- **Online:** [toolbox.jannikjordan.de](https://toolbox.jannikjordan.de) (staging: [toolbox-dev.jannikjordan.de](https://toolbox-dev.jannikjordan.de)).
+- **Online:** [toolbox.jannikjordan.de](https://toolbox.jannikjordan.de) (production, `main`). Staging: [toolbox-dev.jannikjordan.de](https://toolbox-dev.jannikjordan.de) (`dev`). Hosted on Cloudflare Pages.
 
 ## Develop
 
