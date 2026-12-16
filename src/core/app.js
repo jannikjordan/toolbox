@@ -60,24 +60,48 @@
     ]);
   }
 
-  /* Start page: one compact box per category, in the sidebar's order, flowing into columns so it fits one screen. */
+  /*
+   * Start page: one box per category, all treated the same, packed into equal columns (ui.masonry).
+   * Descriptions show in full; only when the boxes would not fit the window do the cards drop them
+   * (they stay as tooltips), so the page never needs a scrollbar on a desktop window.
+   */
   function renderHome() {
-    var sections = h('div', { class: 'tool-sections' }, Toolbox.groups().map(function (group) {
+    var pack = ui.masonry(Toolbox.groups().map(function (group) {
       var headingId = 'home-' + group.id;
-      return h('section', { class: 'tool-section' + (group.tools.length > 6 ? ' tool-section--long' : ''), 'aria-labelledby': headingId }, [
-        h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
-        h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
-      ]);
-    }));
+      return {
+        weight: group.tools.length + 1,
+        el: h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
+          h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
+          h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
+        ])
+      };
+    }), { minWidth: 250, gap: 16 });
+    pack.el.classList.add('tool-sections');
     main.appendChild(
       h('div', { class: 'page' }, [
         h('header', { class: 'page-header' }, [
           h('h1', { class: 'page-title' }, 'Toolbox'),
           h('p', { class: 'page-lead' }, 'Small tools that run fully in your browser. Nothing is uploaded.')
         ]),
-        sections
+        pack.el
       ])
     );
+
+    function fit() {
+      pack.layout();
+      if (global.matchMedia && global.matchMedia('(max-width: 760px)').matches) return;
+      pack.el.classList.remove('tool-sections--compact');
+      if (main.scrollHeight > main.clientHeight + 1) pack.el.classList.add('tool-sections--compact');
+    }
+    fit();
+    if (global.ResizeObserver) {
+      var observer = new global.ResizeObserver(fit);
+      observer.observe(main);
+      cleanup = function () { observer.disconnect(); };
+    } else {
+      global.addEventListener('resize', fit);
+      cleanup = function () { global.removeEventListener('resize', fit); };
+    }
   }
 
   /* Tools that talk to the internet say so, and to which hosts; everything else stays offline. */

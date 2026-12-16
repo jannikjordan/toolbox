@@ -385,6 +385,51 @@
     return { el: wrap, render: render, focusCell: focusCell };
   }
 
+  /*
+   * Masonry: whole boxes in equal-width columns, never split. Boxes are spread so the tallest column is
+   * as short as it can easily be (biggest box first, each into the shortest column), then every column
+   * keeps the boxes in their original order and the columns are ordered by their first box, so reading
+   * order stays close to the given order.
+   * items: [{ el, weight }], weight = rough height (for example the number of rows inside).
+   * opts: minWidth (px, default 240), gap (px, default 16). Returns { el, layout() }; call layout() after
+   * the element is in the page and whenever its width changes.
+   */
+  function masonry(items, opts) {
+    opts = opts || {};
+    var minWidth = opts.minWidth || 240;
+    var gap = opts.gap || 16;
+    var el = h('div', { class: 'masonry' });
+    var lastCount = 0;
+
+    function columnsFor(width) {
+      return Math.max(1, Math.min(items.length, Math.floor((width + gap) / (minWidth + gap))));
+    }
+
+    function layout() {
+      var count = columnsFor(el.clientWidth);
+      if (count === lastCount) return;
+      lastCount = count;
+      var heights = [];
+      var groups = [];
+      for (var i = 0; i < count; i++) { heights.push(0); groups.push([]); }
+      items.map(function (item, index) { return { item: item, index: index }; })
+        .sort(function (a, b) { return b.item.weight - a.item.weight || a.index - b.index; })
+        .forEach(function (entry) {
+          var best = heights.indexOf(Math.min.apply(null, heights));
+          groups[best].push(entry);
+          heights[best] += entry.item.weight;
+        });
+      var cols = groups
+        .map(function (group) { return group.sort(function (a, b) { return a.index - b.index; }); })
+        .sort(function (a, b) { return (a.length ? a[0].index : Infinity) - (b.length ? b[0].index : Infinity); })
+        .map(function (group) { return h('div', { class: 'masonry__col' }, group.map(function (entry) { return entry.item.el; })); });
+      el.textContent = '';
+      cols.forEach(function (col) { el.appendChild(col); });
+    }
+
+    return { el: el, layout: layout, columns: function () { return lastCount; } };
+  }
+
   /* Placeholder for an area with nothing in it yet: a short hint and optional actions. Returns the element. */
   function emptyState(opts) {
     return h('div', { class: 'empty-state' }, [h('p', { class: 'empty-state__text' }, opts.text), opts.actions || null]);
@@ -493,7 +538,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

@@ -420,17 +420,11 @@ a.btn { text-decoration: none; }
 }
 .result-row__value { flex: 1; min-width: 0; font-size: var(--text-lg); word-break: break-all; }
 
-/*
- * Home: a grid of whole category boxes. A box is never split across columns (CSS columns did that
- * and left empty box fragments). A long category (more than 6 tools) takes a full row and lists its
- * tools in as many columns as fit, so the page still fits one screen.
- */
-.tool-sections {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  align-items: start;
-  gap: var(--space-4);
-}
+/* Masonry (ui.masonry): equal-width columns, whole boxes stacked in each. */
+.masonry { display: flex; align-items: flex-start; gap: var(--space-4); }
+.masonry__col { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+/* Home: one box per category, every category styled the same. */
 .tool-section {
   display: flex;
   flex-direction: column;
@@ -440,8 +434,6 @@ a.btn { text-decoration: none; }
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
-.tool-section--long { grid-column: 1 / -1; }
-.tool-section--long .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); column-gap: var(--space-4); }
 .tool-section__title {
   display: flex;
   align-items: center;
@@ -479,7 +471,11 @@ a.btn { text-decoration: none; }
 .tool-card__icon .icon { width: 16px; height: 16px; }
 .tool-card__text { display: flex; flex-direction: column; min-width: 0; }
 .tool-card__name { font-weight: 600; font-size: var(--text-sm); }
-.tool-card__desc { overflow: hidden; font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; text-overflow: ellipsis; }
+.tool-card__desc { font-size: var(--text-xs); line-height: 1.4; color: var(--color-muted); }
+/* Too little room for everything: names only, the description stays as the card's tooltip. */
+.tool-sections--compact .tool-card__desc { display: none; }
+.tool-sections--compact .tool-card { padding-block: 6px; }
+.tool-sections--compact .tool-card__icon { width: 28px; height: 28px; }
 
 /* Drop zone (drop, click or paste a file) */
 .drop-zone {
