@@ -56,6 +56,7 @@ jobs:
       contents: write
       pull-requests: write
       checks: read
+      actions: read # list CI runs on the approved commit before merging
     steps:
       - name: Wait for ci-ok on the approved commit
         env:
