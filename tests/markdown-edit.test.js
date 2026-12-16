@@ -29,3 +29,33 @@ test('markdown: only local images are loaded', () => {
   assert.ok(!md.isLocalSrc('data:text/html,<script>'));
   assert.ok(!md.isLocalSrc(''));
 });
+
+test('markdown: link addresses from the rich editor are checked', () => {
+  assert.equal(md.safeUrl('https://example.com/a?b=1'), 'https://example.com/a?b=1');
+  assert.equal(md.safeUrl(' example.com/docs '), 'https://example.com/docs');
+  assert.equal(md.safeUrl('mailto:a@example.com'), 'mailto:a@example.com');
+  assert.equal(md.safeUrl('#section'), '#section');
+  assert.equal(md.safeUrl('./other.md'), './other.md');
+  assert.equal(md.safeUrl('javascript:alert(1)'), null);
+  assert.equal(md.safeUrl('data:text/html,x'), null);
+  assert.equal(md.safeUrl('just words'), null);
+  assert.equal(md.safeUrl(''), null);
+});
+
+test('markdown: image addresses allow web, relative and inline images only', () => {
+  assert.equal(md.safeImageUrl('https://example.com/a.png'), 'https://example.com/a.png');
+  assert.equal(md.safeImageUrl('img/logo.svg'), null);
+  assert.equal(md.safeImageUrl('./img/logo.svg'), './img/logo.svg');
+  assert.ok(md.safeImageUrl('data:image/png;base64,AAAA'));
+  assert.equal(md.safeImageUrl('mailto:a@example.com'), null);
+  assert.equal(md.safeImageUrl('javascript:alert(1)'), null);
+});
+
+test('markdown: code block language becomes a safe class', () => {
+  assert.equal(md.langClass('SQL'), 'language-sql');
+  assert.equal(md.langClass(' c# '), 'language-c#');
+  assert.equal(md.langClass('objective c'), 'language-objective-c');
+  assert.equal(md.langClass('"><script>'), '');
+  assert.equal(md.langClass(''), '');
+  assert.match(md.toHtml('```python\nx = 1\n```'), /<code class="language-python">/);
+});

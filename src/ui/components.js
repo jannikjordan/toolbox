@@ -74,12 +74,15 @@
     }, [opts.icon ? icon(opts.icon) : null, opts.label]);
   }
 
-  /* Square button with only an icon; label is read out and shown as a tooltip. */
+  /*
+   * Square button with only an icon (or a short glyph like "B" via text + textClass); label is read out
+   * and shown as a tooltip. toggle: true adds aria-pressed so the button can show an on state.
+   */
   function iconButton(opts) {
     return h('button', {
       type: 'button', class: 'icon-btn' + (opts.size ? ' icon-btn--' + opts.size : ''),
-      'aria-label': opts.label, title: opts.label, onClick: opts.onClick
-    }, icon(opts.icon));
+      'aria-label': opts.label, title: opts.title || opts.label, 'aria-pressed': opts.toggle ? 'false' : null, onClick: opts.onClick
+    }, opts.text ? h('span', { class: 'icon-btn__text' + (opts.textClass ? ' ' + opts.textClass : '') }, opts.text) : icon(opts.icon));
   }
 
   /* Copies the result of getText() and flashes "Copied". */
