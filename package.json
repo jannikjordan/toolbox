@@ -4,11 +4,15 @@
   "private": true,
   "description": "Offline-first browser tool suite. Open index.html, no server needed.",
   "license": "UNLICENSED",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node scripts/check.js",
+    "check": "node scripts/check.js && node scripts/readme.js --check",
     "build": "node scripts/build.js",
-    "verify": "npm run check && npm test && npm run build"
+    "verify": "npm run check && npm test && npm run build",
+    "readme": "node scripts/readme.js",
+    "screenshot": "node scripts/build.js && node scripts/screenshot.js"
   }
 }

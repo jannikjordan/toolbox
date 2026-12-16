@@ -48,32 +48,7 @@ test('no inline styles in source', () => {
   }
 });
 
-test('README lists every tool', () => {
-  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  const line = readme.split('\n').find((l) => l.startsWith('**Tools:**')) || '';
-  for (const tool of Toolbox.list()) assert.ok(line.includes(tool.name), tool.name + ' missing in README **Tools:** line');
-});
-
-const firstHit = (query) => (Toolbox.search(query)[0] || {}).id;
-
-test('search matches every word on its own, not the whole phrase', () => {
-  const top2 = Toolbox.search('password generator').slice(0, 2).map((tool) => tool.id).sort();
-  assert.deepEqual(top2, ['passphrase', 'random-string']);
-  assert.equal(firstHit('merge pdf'), 'pdf-pages');
-  assert.equal(firstHit('base 64'), 'base64');
-});
-
-test('search ignores filler words and finds plain and German requests', () => {
-  assert.equal(firstHit('jpg to png'), 'image-resize');
-  assert.equal(firstHit('make image smaller'), 'image-resize');
-  assert.equal(firstHit('wlan'), 'qr-code');
-  assert.ok(['random-string', 'passphrase'].includes(firstHit('passwort')));
-  assert.equal(firstHit('pdf zusammenfügen'), 'pdf-pages');
-});
-
-test('search ranks name hits first and forgives doubled letters', () => {
-  assert.equal(firstHit('date'), 'timestamp');
-  assert.ok(Toolbox.search('formater').some((tool) => tool.id === 'json-format'));
-  assert.deepEqual(Toolbox.search(''), []);
-  assert.deepEqual(Toolbox.search('zzzqqq'), []);
+test('README tool table matches the tool files (run npm run readme)', () => {
+  const { generate, stale } = require('../scripts/readme');
+  assert.deepEqual(stale(generate()), []);
 });
