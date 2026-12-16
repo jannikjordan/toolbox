@@ -64,7 +64,7 @@
   function renderHome() {
     var sections = h('div', { class: 'tool-sections' }, Toolbox.groups().map(function (group) {
       var headingId = 'home-' + group.id;
-      return h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
+      return h('section', { class: 'tool-section' + (group.tools.length > 6 ? ' tool-section--long' : ''), 'aria-labelledby': headingId }, [
         h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
         h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
       ]);
