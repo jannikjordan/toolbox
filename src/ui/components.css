@@ -411,3 +411,33 @@ a.btn { text-decoration: none; }
 .item-list__main { flex: 1; min-width: 0; overflow-wrap: break-word; }
 .item-list__row > .muted { white-space: nowrap; }
 .item-list__row.is-off { opacity: 0.55; }
+
+/* Markdown: rendered content (preview and rich text editor) */
+.md-body { font-size: var(--text-md); line-height: 1.6; color: var(--color-text); overflow-wrap: break-word; }
+.md-body > :first-child { margin-top: 0; }
+.md-body h1, .md-body h2, .md-body h3, .md-body h4 { margin: 1.2em 0 0.5em; line-height: 1.25; }
+.md-body h1 { font-size: 1.6em; }
+.md-body h2 { font-size: 1.3em; padding-bottom: 0.2em; border-bottom: 1px solid var(--color-border-soft); }
+.md-body h3 { font-size: 1.1em; }
+.md-body p, .md-body ul, .md-body ol, .md-body blockquote, .md-body pre, .md-body table { margin: 0 0 0.9em; }
+.md-body ul, .md-body ol { padding-left: 1.6em; }
+.md-body li > input[type="checkbox"] { margin: 0 0.4em 0 -1.4em; }
+.md-body li:has(> input[type="checkbox"]) { list-style: none; }
+.md-body a { color: var(--color-accent-text); }
+.md-body code { padding: 0.1em 0.35em; border-radius: var(--radius-sm); background: var(--color-surface-2); font-family: var(--font-mono); font-size: 0.9em; }
+.md-body pre { padding: var(--space-3) var(--space-4); overflow: auto; border-radius: var(--radius-md); background: var(--color-surface-2); }
+.md-body pre code { padding: 0; background: transparent; }
+.md-body blockquote { padding: 0 var(--space-4); border-left: 3px solid var(--color-border); color: var(--color-muted); }
+.md-body table { border-collapse: collapse; }
+.md-body th, .md-body td { padding: var(--space-1) var(--space-3); border: 1px solid var(--color-border); text-align: left; }
+.md-body th { background: var(--color-surface-2); }
+.md-body hr { border: 0; border-top: 1px solid var(--color-border); margin: 1.5em 0; }
+.md-image-note { color: var(--color-muted); font-style: italic; }
+.md-preview, .rich-editor {
+  flex: 1;
+  min-height: max(280px, calc(100vh - 360px));
+  padding: var(--space-4) var(--space-5);
+  overflow: auto;
+}
+.rich-editor:focus { outline: none; }
+.toolbar--tight { gap: var(--space-1); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border-soft); }
