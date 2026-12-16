@@ -115,3 +115,22 @@ test('xml formatter', () => {
   assert.throws(() => format('<a></a><b'), /Broken tag "<b"/);
   assert.equal(format(' '), '');
 });
+
+test('line tools', () => {
+  const { apply } = logic('line-tools');
+  const text = ' b \n10\n\na\n2\nb\nA\n';
+  assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true }).text, 'b\n10\na\n2\nA');
+  assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true, sort: 'asc', numeric: true }).text, '2\n10\na\nA\nb');
+  assert.equal(apply(text, { trim: true, removeEmpty: true, unique: true, ignoreCase: true, sort: 'desc' }).text, 'b\na\n2\n10');
+  assert.equal(apply('x\ny\nx\nx', { count: true }).text, '3\tx\n1\ty');
+  assert.equal(apply('c\nb\na', { reverse: true }).text, 'a\nb\nc');
+  assert.equal(apply('', { unique: true }).text, '');
+});
+
+test('compare lists', () => {
+  const { compareLists } = logic('list-compare');
+  const r = compareLists('252\n264\n266\n264', ' 266\n268\n252');
+  assert.deepEqual(r, { onlyA: ['264'], onlyB: ['268'], both: ['252', '266'] });
+  assert.deepEqual(compareLists('Kiel', 'kiel', { ignoreCase: true }).both, ['Kiel']);
+  assert.deepEqual(compareLists('Kiel', 'kiel').onlyA, ['Kiel']);
+});
