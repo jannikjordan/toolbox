@@ -84,3 +84,17 @@ test('line wrapper', () => {
   assert.equal(wrap(' a \n\nb', { trim: false, skipEmpty: false, join: true, separator: '|' }), ' a ||b');
   assert.equal(wrap('\n \n', preset('sql-in')), '');
 });
+
+test('json formatter', () => {
+  const { format, findError } = logic('json-format');
+  assert.equal(format('{"b":1,"a":[1,2]}'), '{\n  "b": 1,\n  "a": [\n    1,\n    2\n  ]\n}');
+  assert.equal(format('{"b":1,"a":2}', { sortKeys: true, minify: true }), '{"a":2,"b":1}');
+  assert.equal(format('{ "a" : { "z": 1, "y": 2 } }', { sortKeys: true, minify: true }), '{"a":{"y":2,"z":1}}');
+  assert.equal(format('[1]', { indent: 'tab' }), '[\n\t1\n]');
+  assert.equal(format('  '), '');
+  assert.throws(() => format('{"a":1,\n"b":}'), /Unexpected character "}" \(line 2, column 5\)/);
+  assert.throws(() => format('{"a":1,}'), /Trailing comma before "}"/);
+  assert.throws(() => format("{'a':1}"), /Expected a "key"/);
+  assert.throws(() => format('[1,2'), /end of input/);
+  assert.equal(findError('{"ok": [true, null, -1.5e3, "\\u00e4"]}'), null);
+});
