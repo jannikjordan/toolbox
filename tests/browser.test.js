@@ -48,7 +48,7 @@ test('a tool that throws shows a message and keeps the sidebar', { skip }, () =>
   try {
     const dom = render('#/broken-test-tool', page);
     assert.ok(dom.includes('This tool failed to start: boom'), 'error message missing');
-    assert.ok(dom.includes('href="#/base64"'), 'sidebar is empty');
+    assert.ok(dom.includes('href="#/encode"'), 'sidebar is empty');
   } finally {
     fs.rmSync(page, { force: true });
   }

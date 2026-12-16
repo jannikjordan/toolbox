@@ -19,7 +19,7 @@ test('case converter', () => {
 });
 
 test('base64 round trip with UTF-8 and URL-safe', () => {
-  const { encode, decode } = logic('base64');
+  const { base64Encode: encode, base64Decode: decode } = logic('encode');
   assert.equal(encode('Hello'), 'SGVsbG8=');
   assert.equal(decode('SGVsbG8='), 'Hello');
   assert.equal(decode('SGVsbG8'), 'Hello');
@@ -31,7 +31,7 @@ test('base64 round trip with UTF-8 and URL-safe', () => {
 });
 
 test('url encode and decode', () => {
-  const { encode, decode } = logic('url');
+  const { urlEncode: encode, urlDecode: decode } = logic('encode');
   assert.equal(encode('a b&c=d'), 'a%20b%26c%3Dd');
   assert.equal(encode('https://x.de/a b?q=1', 'full'), 'https://x.de/a%20b?q=1');
   assert.equal(decode('a+b%20c', true), 'a b c');
