@@ -7,7 +7,7 @@ const { Toolbox, toolFiles, root } = require('./load');
 
 test('every tool has the required fields', () => {
   for (const tool of Toolbox.list()) {
-    for (const key of ['id', 'name', 'group', 'description']) assert.ok(tool[key], tool.id + ' misses ' + key);
+    for (const key of ['id', 'name', 'category', 'description']) assert.ok(tool[key], tool.id + ' misses ' + key);
     assert.equal(typeof tool.render, 'function');
   }
 });
@@ -21,9 +21,23 @@ test('every tool file is loaded by index.html', () => {
 });
 
 test('register rejects duplicates and bad ids', () => {
-  const base = { name: 'x', group: 'x', description: 'x', render() {} };
+  const base = { name: 'x', category: 'text', description: 'x', render() {} };
   assert.throws(() => Toolbox.register({ ...base, id: 'case' }), /duplicate/);
   assert.throws(() => Toolbox.register({ ...base, id: 'Bad Id' }), /kebab-case/);
+  assert.throws(() => Toolbox.register({ ...base, id: 'no-cat', category: 'nope' }), /unknown category/);
+});
+
+test('categories are unique and every tool uses a defined one', () => {
+  const ids = Toolbox.categories().map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const tool of Toolbox.list()) assert.ok(Toolbox.category(tool.category), tool.id + ' has unknown category');
+});
+
+test('groups follow categories.js order and skip empty categories', () => {
+  const order = Toolbox.categories().map((c) => c.id);
+  const groupIds = Toolbox.groups().map((g) => g.id);
+  assert.deepEqual(groupIds, order.filter((id) => groupIds.includes(id)));
+  for (const group of Toolbox.groups()) assert.ok(group.tools.length > 0);
 });
 
 test('no inline styles in source', () => {
