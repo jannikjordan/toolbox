@@ -71,7 +71,7 @@ for (const tool of Toolbox.list()) {
 
 /*
  * Layout rule: on a desktop window the app is exactly one screen high (only the sidebar scrolls),
- * and panels side by side always have the same height. A copy of index.html with a probe script
+ * panels side by side always have the same height, and start page category boxes stay whole. A copy of index.html with a probe script
  * visits every tool and writes what it measured into the DOM, which --dump-dom hands back.
  */
 const PROBE = `<script>
@@ -85,6 +85,11 @@ const PROBE = `<script>
     if (doc.scrollHeight > innerHeight + 1) problems.push('page scrolls by ' + (doc.scrollHeight - innerHeight) + 'px');
     if (doc.scrollWidth > innerWidth + 1) problems.push('page scrolls sideways');
     if (content.scrollHeight > content.clientHeight + 1) problems.push('content scrolls by ' + (content.scrollHeight - content.clientHeight) + 'px');
+    /* Start page: every category is one whole box with its tools (CSS columns once split boxes and left empty ones). */
+    document.querySelectorAll('.tool-section').forEach(function (box) {
+      if (box.getClientRects().length !== 1) problems.push('category box split in ' + box.getClientRects().length + ' parts');
+      if (!box.querySelector('.tool-card')) problems.push('empty category box');
+    });
     document.querySelectorAll('.grid-2, .grid-3').forEach(function (row) {
       var panels = Array.prototype.filter.call(row.children, function (el) { return el.classList.contains('panel'); });
       panels.forEach(function (a) {
