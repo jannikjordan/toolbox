@@ -93,11 +93,11 @@
 
   global.Toolbox.register({
     id: 'md-tree',
-    name: 'Markdown tree',
+    name: 'Markdown folder tree',
     category: 'text',
     icon: 'folder-tree',
     description: 'Turn an indented Markdown list into a folder tree for READMEs and docs.',
-    keywords: ['tree', 'folder', 'directory', 'markdown', 'structure'],
+    keywords: ['markdown tree', 'tree', 'folder', 'directory', 'markdown', 'structure', 'ordner', 'verzeichnis', 'baum'],
     logic: { toTree: toTree, parse: parse, indentLine: indentLine, smartEnter: smartEnter },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
@@ -112,6 +112,7 @@
       io = ui.textIO(container, {
         initial: store.read('md-tree.input', SAMPLE),
         inputLabel: 'Markdown list',
+        example: SAMPLE,
         outputLabel: 'Tree',
         controls: [picker.el, ui.h('span', { class: 'muted' }, 'Tab indents, Shift + Tab outdents, Enter continues the list.')],
         transform: function (text) {

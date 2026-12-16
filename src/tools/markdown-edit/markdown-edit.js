@@ -757,7 +757,7 @@
     category: 'text',
     icon: 'file-text',
     description: 'Write Markdown or rich text with a live preview. Copy as Markdown or HTML, open and save .md files.',
-    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'gfm', 'table', 'task list'],
+    keywords: ['markdown', 'md', 'editor', 'preview', 'rich text', 'wysiwyg', 'html', 'readme', 'notes', 'write', 'text', 'schreiben', 'notizen', 'gfm', 'table', 'task list'],
     logic: { toHtml: toHtml, toMarkdown: toMarkdown, isLocalSrc: isLocalSrc, safeUrl: safeUrl, safeImageUrl: safeImageUrl, langClass: langClass },
     render: function (container, ui) {
       var h = ui.h;

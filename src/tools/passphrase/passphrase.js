@@ -52,7 +52,7 @@
     category: 'generators',
     icon: 'key-round',
     description: 'Easy to type, hard to guess passwords made of random words from the EFF wordlist.',
-    keywords: ['password', 'passphrase', 'diceware', 'eff', 'words', 'generator', 'random'],
+    keywords: ['password', 'passphrase', 'diceware', 'eff', 'words', 'generator', 'random', 'passwort', 'kennwort', 'generate', 'create'],
     logic: { generate: generate, entropyBits: entropyBits, randomIndex: randomIndex },
     render: function (container, ui) {
       var h = ui.h;

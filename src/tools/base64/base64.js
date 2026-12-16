@@ -25,10 +25,10 @@
     id: 'base64',
     name: 'Base64',
     title: 'Base64 encode and decode',
-    category: 'encoding',
+    category: 'it',
     icon: 'binary',
     description: 'Encode text to Base64 or decode it back. UTF-8 safe.',
-    keywords: ['encode', 'decode', 'b64'],
+    keywords: ['encode', 'decode', 'b64', 'base 64', 'kodieren', 'dekodieren'],
     logic: { encode: encode, decode: decode },
     render: function (container, ui) {
       var mode = 'encode';
@@ -47,6 +47,7 @@
       var urlSafe = ui.checkbox({ label: 'URL-safe alphabet (- and _)', onChange: function () { io.update(); } });
       io = ui.textIO(container, {
         placeholder: 'Type or paste text',
+        example: function () { return mode === 'decode' ? 'SGVsbG8sIHdvcmxkIQ==' : 'Hello, world!'; },
         controls: [picker.el],
         footer: [urlSafe.el],
         transform: function (text) {

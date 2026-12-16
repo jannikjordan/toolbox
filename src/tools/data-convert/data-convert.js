@@ -191,7 +191,7 @@
     category: 'data',
     icon: 'arrow-left-right',
     description: 'Paste JSON, YAML or XML into any box; the other two update as you type.',
-    keywords: ['json', 'yaml', 'yml', 'xml', 'convert', 'converter', 'transform', 'config'],
+    keywords: ['json', 'yaml', 'yml', 'xml', 'convert', 'converter', 'transform', 'config', 'umwandeln'],
     logic: { parse: parse, stringify: stringify, convert: convert, xmlToValue: xmlToValue, valueToXml: valueToXml, xmlName: xmlName },
     render: function (container, ui) {
       var h = ui.h;
@@ -203,8 +203,15 @@
       var source = 'json';
       var timer = null;
       var status = h('p', { class: 'muted' });
+      var example = ui.exampleButton(function () { source = 'json'; boxes.json.value = SAMPLE; run(); });
+
+      /* The example only helps on an empty page, so hide it as soon as any box has text. */
+      function syncExample() {
+        example.hidden = formats.some(function (f) { return boxes[f.id].value; });
+      }
 
       function run() {
+        syncExample();
         var text = boxes[source].value;
         formats.forEach(function (f) { panels[f.id].setMeta(''); });
         try {
@@ -224,13 +231,13 @@
         var box = ui.textarea({
           noWrap: true, ariaLabel: f.title,
           placeholder: 'Paste ' + f.title + ' here',
-          onInput: function () { source = f.id; clearTimeout(timer); timer = setTimeout(run, 200); }
+          onInput: function () { source = f.id; syncExample(); clearTimeout(timer); timer = setTimeout(run, 200); }
         });
         boxes[f.id] = box;
         var panel = ui.panel({
           title: f.title, fill: true, body: box,
           actions: ui.toolbar([
-            ui.button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { box.value = ''; box.focus(); } }),
+            ui.button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { box.value = ''; syncExample(); box.focus(); } }),
             ui.copyButton(function () { return box.value; }, { variant: 'ghost' })
           ])
         });
@@ -245,7 +252,7 @@
         onChange: function (v) { opts.indent = v; store.write('data-convert.options', opts); run(); }
       });
 
-      container.appendChild(ui.toolbar([indent.el, status]));
+      container.appendChild(ui.toolbar([indent.el, example, status]));
       container.appendChild(h('div', { class: 'grid-3' }, columns));
       container.appendChild(h('p', { class: 'muted' },
         'XML: attributes become "@name", text next to attributes or children becomes "#text", repeated elements become a list. Values from XML stay text.'));

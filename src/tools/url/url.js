@@ -17,10 +17,10 @@
     id: 'url',
     name: 'URL encode',
     title: 'URL encode and decode',
-    category: 'encoding',
+    category: 'it',
     icon: 'link',
     description: 'Percent-encode text for URLs or decode it back.',
-    keywords: ['percent', 'uri', 'query', 'escape'],
+    keywords: ['percent', 'uri', 'query', 'escape', 'url', 'link', 'web address', 'kodieren'],
     logic: { encode: encode, decode: decode },
     render: function (container, ui) {
       var mode = 'encode';
@@ -39,6 +39,7 @@
       var plus = ui.checkbox({ label: 'Decode + as space', checked: true, onChange: function () { io.update(); } });
       io = ui.textIO(container, {
         placeholder: 'https://example.com/search?q=hello world',
+        example: function () { return mode === 'decode' ? 'Gr%C3%BC%C3%9Fe%20aus%20Kiel%20%26%20Hamburg' : 'Grüße aus Kiel & Hamburg'; },
         controls: [picker.el],
         footer: [full.el, plus.el],
         transform: function (text) {

@@ -119,7 +119,7 @@
     category: 'data',
     icon: 'database-zap',
     description: 'Paste rows from Excel or a CSV file and get INSERT statements, a VALUES table or UNION ALL selects for SQL Server.',
-    keywords: ['csv', 'excel', 'sql', 'insert', 'values', 'import', 'tsql', 'temp table', 'union'],
+    keywords: ['csv', 'excel', 'sql', 'insert', 'values', 'import', 'tsql', 'temp table', 'union', 'tabelle'],
     logic: { toSql: toSql, columnKind: columnKind },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
@@ -161,6 +161,7 @@
       ]));
       io = ui.textIO(container, {
         placeholder: 'Paste rows from Excel or CSV',
+        example: 'id;name;city\n1;Anna;Kiel\n2;Ben;Hamburg\n3;Clara;Berlin',
         noWrap: true,
         transform: function (text) {
           try {

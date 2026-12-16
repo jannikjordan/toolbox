@@ -56,12 +56,12 @@
 
   global.Toolbox.register({
     id: 'line-tools',
-    name: 'Line tools',
+    name: 'Clean up lines',
     title: 'Sort, dedupe and clean lines',
     category: 'text',
     icon: 'list-filter',
     description: 'Trim lines, remove empty lines and duplicates, sort, reverse, or count how often each line appears.',
-    keywords: ['sort', 'unique', 'dedupe', 'duplicates', 'distinct', 'empty lines', 'trim', 'reverse', 'count', 'lines'],
+    keywords: ['line tools', 'sort', 'unique', 'dedupe', 'duplicates', 'distinct', 'empty lines', 'trim', 'reverse', 'count', 'lines', 'remove duplicates', 'doppelte', 'sortieren', 'zeilen', 'leerzeilen'],
     logic: { apply: apply },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
@@ -92,6 +92,7 @@
       ]));
       io = ui.textIO(container, {
         placeholder: 'One item per line',
+        example: '  banana\napple\n\ncherry\napple\nbanana  \ndate',
         noWrap: true,
         transform: function (text) {
           var result = apply(text, opts);

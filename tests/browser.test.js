@@ -68,3 +68,75 @@ for (const tool of Toolbox.list()) {
     for (const other of Toolbox.list()) assert.ok(dom.includes('href="#/' + other.id + '"'), 'sidebar misses ' + other.id);
   });
 }
+
+/*
+ * Layout rule: on a desktop window the app is exactly one screen high (only the sidebar scrolls),
+ * and panels side by side always have the same height. A copy of index.html with a probe script
+ * visits every tool and writes what it measured into the DOM, which --dump-dom hands back.
+ */
+const PROBE = `<script>
+(function () {
+  var ids = [''].concat(Toolbox.list().map(function (t) { return t.id; }));
+  var out = [];
+  function measure(id) {
+    var doc = document.scrollingElement;
+    var content = document.querySelector('.content');
+    var problems = [];
+    if (doc.scrollHeight > innerHeight + 1) problems.push('page scrolls by ' + (doc.scrollHeight - innerHeight) + 'px');
+    if (doc.scrollWidth > innerWidth + 1) problems.push('page scrolls sideways');
+    if (content.scrollHeight > content.clientHeight + 1) problems.push('content scrolls by ' + (content.scrollHeight - content.clientHeight) + 'px');
+    document.querySelectorAll('.grid-2, .grid-3').forEach(function (row) {
+      var panels = Array.prototype.filter.call(row.children, function (el) { return el.classList.contains('panel'); });
+      panels.forEach(function (a) {
+        panels.forEach(function (b) {
+          if (a.offsetTop === b.offsetTop && Math.abs(a.offsetHeight - b.offsetHeight) > 1) problems.push('panels side by side differ: ' + a.offsetHeight + ' vs ' + b.offsetHeight);
+        });
+      });
+    });
+    if (problems.length) out.push((id || 'home') + ': ' + problems.filter(function (p, i) { return problems.indexOf(p) === i; }).join(', '));
+  }
+  function next(i) {
+    if (i >= ids.length) {
+      var pre = document.createElement('pre');
+      pre.id = 'layout-result';
+      pre.textContent = JSON.stringify({ size: innerWidth + 'x' + innerHeight, problems: out });
+      document.body.appendChild(pre);
+      return;
+    }
+    location.hash = '#/' + ids[i];
+    setTimeout(function () { measure(ids[i]); next(i + 1); }, 60);
+  }
+  setTimeout(function () { next(0); }, 60);
+})();
+</script>`;
+
+function probeLayout(width, height) {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('</body>', PROBE + '\n</body>');
+  const file = path.join(root, '.layout-probe-' + process.pid + '.html');
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'toolbox-chrome-'));
+  fs.writeFileSync(file, html);
+  try {
+    const dom = execFileSync(chrome, [
+      '--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--hide-scrollbars',
+      '--user-data-dir=' + profile, '--window-size=' + width + ',' + height,
+      '--virtual-time-budget=20000', '--dump-dom', 'file://' + file
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
+    const match = /<pre id="layout-result">([^<]*)<\/pre>/.exec(dom);
+    assert.ok(match, 'layout probe did not finish');
+    return JSON.parse(match[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  } finally {
+    fs.rmSync(file, { force: true });
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+}
+
+for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080]]) {
+  test('every page fits a ' + width + 'x' + height + ' window with equal panel heights', { skip }, () => {
+    // Headless Chrome may give a smaller viewport than --window-size asks for; ask again with the difference added.
+    let result = probeLayout(width, height);
+    const got = result.size.split('x').map(Number);
+    if (got[1] !== height || got[0] !== width) result = probeLayout(width + width - got[0], height + height - got[1]);
+    assert.equal(result.size, width + 'x' + height, 'could not get the viewport size');
+    assert.deepEqual(result.problems, [], 'viewport ' + result.size);
+  });
+}

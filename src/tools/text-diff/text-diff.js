@@ -181,12 +181,12 @@
 
   global.Toolbox.register({
     id: 'text-diff',
-    name: 'Text diff',
-    title: 'Text diff',
-    category: 'text',
+    name: 'Compare two texts',
+    title: 'Compare two texts',
+    category: 'compare',
     icon: 'git-compare',
     description: 'Compare two texts: changed lines and words, side by side or unified, plus a patch to copy.',
-    keywords: ['diff', 'compare', 'difference', 'changes', 'patch', 'merge', 'text', 'versions'],
+    keywords: ['text diff', 'diff', 'compare', 'difference', 'changes', 'patch', 'merge', 'text', 'versions', 'vergleichen', 'unterschied', 'änderungen'],
     logic: { compare: compare, stats: stats, onlyChanges: onlyChanges, patch: patch, splitLines: splitLines },
     render: function (container, ui) {
       var h = ui.h;
@@ -199,6 +199,12 @@
       var resultPanel = ui.panel({
         title: 'Differences', body: output,
         actions: ui.copyButton(function () { return patch(left.value, right.value); }, { label: 'Copy patch', variant: 'ghost' })
+      });
+
+      var example = ui.exampleButton(function () {
+        left.value = 'Dear team,\nthe meeting is on Monday at 10:00.\nPlease bring your laptop.\nThanks, Anna';
+        right.value = 'Dear team,\nthe meeting moved to Tuesday at 10:00.\nPlease bring your laptop and charger.\nSee you there.\nThanks, Anna';
+        run();
       });
 
       function schedule() {
@@ -250,6 +256,7 @@
       function run() {
         var rows = compare(left.value, right.value, opts);
         var s = stats(rows);
+        example.hidden = !!(left.value || right.value);
         if (!left.value && !right.value) {
           output.textContent = '';
           output.appendChild(h('p', { class: 'muted diff__empty' }, 'Paste two texts above to compare them.'));
@@ -274,9 +281,9 @@
       container.appendChild(h('div', { class: 'grid-2' }, [
         ui.panel({
           title: 'Original', fill: true, body: left,
-          actions: ui.button({ label: 'Swap', icon: 'arrow-left-right', variant: 'ghost', size: 'sm', onClick: function () {
+          actions: [example, ui.button({ label: 'Swap', icon: 'arrow-left-right', variant: 'ghost', size: 'sm', onClick: function () {
             var tmp = left.value; left.value = right.value; right.value = tmp; run();
-          } })
+          } })]
         }).el,
         ui.panel({ title: 'Changed', fill: true, body: right }).el
       ]));

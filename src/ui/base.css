@@ -29,9 +29,15 @@ code, pre, textarea { font-family: var(--font-mono); }
 }
 
 /* Shell: sidebar left, content right. */
+/*
+ * The app is exactly one window high: only the sidebar scrolls. Tools fit their editors into the
+ * space left (see "Fill the window" in components.css). .content scrolls only as a last resort.
+ */
 .app {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .sidebar {
@@ -42,9 +48,7 @@ code, pre, textarea { font-family: var(--font-mono); }
   padding: var(--space-5) var(--space-3);
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  height: 100%;
   overflow-y: auto;
 }
 /* With many tools the sidebar scrolls; without this its children would shrink instead. */
@@ -66,10 +70,8 @@ code, pre, textarea { font-family: var(--font-mono); }
   width: 30px;
   height: 30px;
   border-radius: var(--radius-md);
-  background: var(--color-strong);
-  color: var(--color-on-strong);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .brand__name { font-weight: 700; font-size: var(--text-lg); }
@@ -88,28 +90,34 @@ code, pre, textarea { font-family: var(--font-mono); }
 .sidebar__links a:hover { color: var(--color-accent); }
 
 .content {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
+  overflow-y: auto;
 }
 .content:focus { outline: none; }
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-8) var(--space-10);
+  flex: 1 0 auto;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-10);
 }
 
 .page-header { display: flex; flex-direction: column; gap: var(--space-1); }
 .page-crumb { font-size: var(--text-sm); color: var(--color-muted); }
 .page-title { margin: 0; font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.02em; }
 .page-lead { margin: 0; color: var(--color-muted); }
-.page-body { display: flex; flex-direction: column; gap: var(--space-4); }
+.page-body { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--space-4); min-height: 0; }
 
 .mobile-bar { display: none; }
 
 @media (max-width: 760px) {
-  .app { flex-direction: column; }
+  /* Phones scroll the page as usual. */
+  .app { flex-direction: column; height: auto; overflow: visible; }
+  .content { overflow: visible; }
   .mobile-bar {
     display: flex;
     align-items: center;

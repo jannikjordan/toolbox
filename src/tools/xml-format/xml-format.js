@@ -118,10 +118,10 @@
     id: 'xml-format',
     name: 'XML formatter',
     title: 'Format and validate XML',
-    category: 'code',
+    category: 'it',
     icon: 'file-code',
     description: 'Pretty print or minify XML to one line, and see which tag is broken.',
-    keywords: ['xml', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'soap', 'svg'],
+    keywords: ['xml', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'soap', 'svg', 'format', 'formatieren'],
     logic: { format: format, tokenize: tokenize, check: check },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
@@ -146,6 +146,7 @@
       });
       io = ui.textIO(container, {
         placeholder: 'Paste XML',
+        example: '<order id="42"><customer>Anna</customer><items><item qty="2">Coffee</item><item qty="1">Cake</item></items></order>',
         noWrap: true,
         controls: [mode.el, indent.el],
         transform: function (text) {

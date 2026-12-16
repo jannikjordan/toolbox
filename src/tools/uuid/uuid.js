@@ -78,7 +78,7 @@
     category: 'generators',
     icon: 'fingerprint-pattern',
     description: 'Random v4 or time ordered v7 UUIDs (GUIDs), in the format you need, and a checker that reads any UUID.',
-    keywords: ['uuid', 'guid', 'v4', 'v7', 'unique id', 'identifier', 'random', 'generator', 'newid'],
+    keywords: ['uuid', 'guid', 'v4', 'v7', 'unique id', 'identifier', 'random', 'generator', 'newid', 'eindeutige id'],
     logic: { v4: v4, v7: v7, style: style, inspect: inspect },
     render: function (container, ui) {
       var h = ui.h;

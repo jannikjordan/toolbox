@@ -420,18 +420,30 @@
     return h('span', { class: 'badge' + (tone ? ' badge--' + tone : '') }, text);
   }
 
+  /* "Try an example" for an empty tool; the tool fills in sample input and hides it once there is text. */
+  function exampleBtn(onClick) {
+    return button({ label: 'Try an example', icon: 'sparkles', variant: 'ghost', size: 'sm', onClick: onClick });
+  }
+
   /*
    * Standard "text in, text out" layout used by most text tools.
    * transform(text) returns { ok: true, value } or { ok: false, error }. noWrap: true for code (no soft wrap).
+   * example: a sample input (or a function returning one) behind a "Try an example" button, shown while
+   * the input is empty, so a first-time visitor sees what the tool does without knowing what to paste.
    * Returns { input, output, update } so tools can add controls that re-run it.
    */
   function textIO(container, opts) {
     var inputId = nextId('in');
     var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, noWrap: opts.noWrap, onInput: update });
-    var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap });
+    var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap, placeholder: opts.outputPlaceholder || 'The result appears here' });
+    var exampleButton = opts.example ? exampleBtn(function () {
+      input.value = typeof opts.example === 'function' ? opts.example() : opts.example;
+      update();
+      input.focus();
+    }) : null;
     var inPanel = panel({
       title: opts.inputLabel || 'Input', labelFor: inputId, fill: true, body: input,
-      actions: button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })
+      actions: [exampleButton, button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })]
     });
     var outPanel = panel({
       title: opts.outputLabel || 'Output', fill: true, body: output,
@@ -443,6 +455,7 @@
       output.value = result.ok ? result.value : result.error;
       output.classList.toggle('is-error', !result.ok);
       inPanel.setMeta(input.value.length + ' chars');
+      if (exampleButton) exampleButton.hidden = input.value.length > 0;
       outPanel.setMeta(result.ok ? result.value.length + ' chars' : '');
     }
 
@@ -457,6 +470,6 @@
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
     download: download, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
-    grid: grid, stack: stack, badge: badge, textIO: textIO
+    grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

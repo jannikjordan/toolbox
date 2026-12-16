@@ -44,12 +44,12 @@
 
   global.Toolbox.register({
     id: 'random-string',
-    name: 'Random string',
-    title: 'Random string generator',
+    name: 'Password generator',
+    title: 'Password and token generator',
     category: 'generators',
     icon: 'dices',
     description: 'Passwords, tokens and IDs with your choice of length and characters.',
-    keywords: ['password', 'token', 'generator', 'random'],
+    keywords: ['random string', 'password', 'token', 'generator', 'random', 'password generator', 'passwort', 'kennwort', 'generate', 'create', 'strong'],
     logic: { buildPool: buildPool, generate: generate, entropyBits: entropyBits, strength: strength },
     render: function (container, ui) {
       var h = ui.h;

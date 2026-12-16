@@ -34,19 +34,24 @@
 
   global.Toolbox.register({
     id: 'list-compare',
-    name: 'Compare lists',
+    name: 'Compare two lists',
     title: 'Compare two lists',
-    category: 'text',
+    category: 'compare',
     icon: 'git-compare',
     description: 'Paste two lists and see what is only in the first, only in the second, and in both.',
-    keywords: ['compare', 'diff', 'lists', 'missing', 'intersection', 'except', 'lines', 'ids'],
+    keywords: ['compare lists', 'compare', 'diff', 'lists', 'missing', 'intersection', 'except', 'lines', 'ids', 'vergleichen', 'listen', 'unterschied'],
     logic: { compareLists: compareLists },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
       var opts = store.read('list-compare.opts', { trim: true, ignoreCase: false });
       var inputA = ui.textarea({ id: 'list-a', placeholder: 'List A, one item per line', noWrap: true, onInput: update });
       var inputB = ui.textarea({ id: 'list-b', placeholder: 'List B, one item per line', noWrap: true, onInput: update });
-      var panelA = ui.panel({ title: 'List A', labelFor: 'list-a', fill: true, body: inputA });
+      var example = ui.exampleButton(function () {
+        inputA.value = 'anna@example.com\nben@example.com\nclara@example.com\ndavid@example.com';
+        inputB.value = 'ben@example.com\ndavid@example.com\nemma@example.com';
+        update();
+      });
+      var panelA = ui.panel({ title: 'List A', labelFor: 'list-a', fill: true, body: inputA, actions: example });
       var panelB = ui.panel({ title: 'List B', labelFor: 'list-b', fill: true, body: inputB });
       var outputs = [
         { key: 'onlyA', title: 'Only in A' }, { key: 'onlyB', title: 'Only in B' }, { key: 'both', title: 'In both' }
@@ -58,6 +63,7 @@
 
       function update() {
         var result = compareLists(inputA.value, inputB.value, opts);
+        example.hidden = !!(inputA.value || inputB.value);
         outputs.forEach(function (out) {
           out.area.value = result[out.key].join('\n');
           var n = result[out.key].length;

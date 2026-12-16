@@ -8,11 +8,10 @@
 
   global.Toolbox.defineCategories([
     { id: 'text', name: 'Text', icon: 'type' },
-    { id: 'encoding', name: 'Encoding', icon: 'binary' },
-    { id: 'code', name: 'Code', icon: 'code-xml' },
-    { id: 'data', name: 'Data', icon: 'table' },
-    { id: 'network', name: 'Network', icon: 'globe' },
-    { id: 'files', name: 'Images & files', icon: 'image' },
-    { id: 'generators', name: 'Generators', icon: 'sparkles' }
+    { id: 'compare', name: 'Compare', icon: 'git-compare' },
+    { id: 'files', name: 'Files and images', icon: 'image' },
+    { id: 'generators', name: 'Passwords and codes', icon: 'key-round' },
+    { id: 'data', name: 'Spreadsheets and data', icon: 'table' },
+    { id: 'it', name: 'For IT', icon: 'code-xml' }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -107,12 +107,12 @@
 
   global.Toolbox.register({
     id: 'pdf-pages',
-    name: 'PDF pages',
-    title: 'PDF merge, split and rotate',
+    name: 'Merge and split PDFs',
+    title: 'Merge, split and rotate PDFs',
     category: 'files',
     icon: 'files',
     description: 'Merge PDFs, pick and reorder pages, rotate single pages, split into parts. Nothing is uploaded.',
-    keywords: ['pdf', 'merge', 'combine', 'join', 'split', 'extract', 'rotate', 'pages', 'reorder', 'delete pages'],
+    keywords: ['pdf pages', 'pdf', 'merge', 'combine', 'join', 'split', 'extract', 'rotate', 'pages', 'reorder', 'delete pages', 'zusammenfügen', 'teilen', 'drehen', 'seiten', 'sortieren', 'löschen'],
     logic: { parseRanges: parseRanges, paperLabel: paperLabel, normRotation: normRotation, load: load, build: build },
     render: function (container, ui) {
       var h = ui.h;
@@ -317,7 +317,7 @@
           } })
         ])
       });
-      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right grid-2--top' }, [filePanel.el, pagePanel.el]));
+      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [filePanel.el, pagePanel.el]));
       draw();
       return zone.destroy;
     }

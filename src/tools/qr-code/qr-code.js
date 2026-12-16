@@ -398,7 +398,7 @@
     category: 'generators',
     icon: 'qr-code',
     description: 'Create QR codes for links, Wi-Fi, contacts, events, email, SMS and more, or read one from a dropped or pasted screenshot.',
-    keywords: ['qr', 'qrcode', 'barcode', 'scan', 'read', 'decode', 'generate', 'link', 'wifi', 'vcard', 'contact', 'event', 'mailto', 'sms', 'whatsapp', 'geo', 'paste'],
+    keywords: ['qr', 'qrcode', 'barcode', 'scan', 'read', 'decode', 'generate', 'link', 'wifi', 'vcard', 'contact', 'event', 'mailto', 'sms', 'whatsapp', 'geo', 'paste', 'create', 'wlan', 'kontakt', 'lesen', 'scannen', 'erstellen'],
     logic: { matrix: matrix, version: version, toSvg: toSvg, toPixels: toPixels, decode: decode, isLink: isLink, decodeSize: decodeSize, buildPayload: buildPayload, describePayload: describePayload, TYPES: TYPES },
     render: function (container, ui) {
       var h = ui.h;
@@ -607,7 +607,7 @@
 
       var readPanel = ui.panel({ title: 'Read', padded: true, body: [zone.el, readPreview, detail, result, resultBar, readMsg] });
 
-      container.appendChild(h('div', { class: 'grid-2 grid-2--top' }, [createPanel.el, readPanel.el]));
+      container.appendChild(h('div', { class: 'grid-2' }, [createPanel.el, readPanel.el]));
       buildForm();
       draw();
       container.appendChild(h('p', { class: 'muted' }, 'QR Code is a registered trademark of DENSO WAVE INCORPORATED.'));

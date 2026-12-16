@@ -116,10 +116,10 @@
     id: 'json-format',
     name: 'JSON formatter',
     title: 'Format and validate JSON',
-    category: 'code',
+    category: 'it',
     icon: 'braces',
     description: 'Pretty print or minify JSON to one line, sort keys, and see exactly where it is broken.',
-    keywords: ['json', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'lint', 'sort'],
+    keywords: ['json', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'lint', 'sort', 'format', 'formatieren'],
     logic: { format: format, findError: findError },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
@@ -145,6 +145,7 @@
       var sort = ui.checkbox({ label: 'Sort keys', checked: opts.sortKeys, onChange: function (value) { set('sortKeys', value); } });
       io = ui.textIO(container, {
         placeholder: 'Paste JSON',
+        example: '{"name":"Toolbox","tools":["json","sql","qr"],"offline":true,"version":{"major":1,"minor":4}}',
         noWrap: true,
         controls: [mode.el, indent.el, sort.el],
         transform: function (text) {

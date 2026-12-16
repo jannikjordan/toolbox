@@ -150,10 +150,10 @@
     id: 'cron',
     name: 'Cron explainer',
     title: 'Cron explainer and planner',
-    category: 'code',
+    category: 'it',
     icon: 'calendar',
     description: 'What a cron expression means in plain words, when it runs next, and a builder for new ones.',
-    keywords: ['cron', 'crontab', 'schedule', 'job', 'timer', 'next run', 'quartz', 'planner'],
+    keywords: ['cron', 'crontab', 'schedule', 'job', 'timer', 'next run', 'quartz', 'planner', 'zeitplan', 'aufgabenplanung'],
     logic: { parse: parse, nextRuns: nextRuns, describe: describe, formatRun: formatRun, normalize: normalize },
     render: function (container, ui) {
       var h = ui.h;
@@ -213,7 +213,7 @@
         padded: true,
         body: [expr.el, summary, error, ui.toolbar([ui.copyButton(function () { return expr.value(); }, { label: 'Copy expression', variant: 'secondary' })])]
       }).el);
-      container.appendChild(h('div', { class: 'grid-2 grid-2--top' }, [
+      container.appendChild(h('div', { class: 'grid-2' }, [
         ui.panel({
           title: 'Build', padded: true,
           body: [h('div', { class: 'field-grid field-grid--5' }, fieldInputs.map(function (f) { return f.el; })), presets,
