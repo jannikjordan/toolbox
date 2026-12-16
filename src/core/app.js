@@ -95,12 +95,21 @@
         body
       ])
     );
-    var result = tool.render(body, ui);
-    cleanup = typeof result === 'function' ? result : null;
+    /* One broken tool must not take the sidebar and the rest of the app down with it. */
+    try {
+      var result = tool.render(body, ui);
+      cleanup = typeof result === 'function' ? result : null;
+    } catch (err) {
+      body.textContent = '';
+      body.appendChild(h('p', { class: 'muted is-error', role: 'alert' },
+        'This tool failed to start: ' + (err && err.message ? err.message : String(err)) +
+        '. Reload the page (Ctrl+Shift+R / Cmd+Shift+R); if it stays, please report this message.'));
+      if (global.console) global.console.error(err);
+    }
   }
 
   function route() {
-    if (cleanup) cleanup();
+    try { if (cleanup) cleanup(); } catch (err) { if (global.console) global.console.error(err); }
     cleanup = null;
     main.textContent = '';
     var id = currentId();
