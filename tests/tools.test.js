@@ -134,3 +134,18 @@ test('compare lists', () => {
   assert.deepEqual(compareLists('Kiel', 'kiel', { ignoreCase: true }).both, ['Kiel']);
   assert.deepEqual(compareLists('Kiel', 'kiel').onlyA, ['Kiel']);
 });
+
+test('passphrase generator', () => {
+  globalThis.ToolboxWordlists = { effLarge: require('../src/vendor/eff-wordlist/eff-large-wordlist.js') };
+  const { generate, entropyBits, randomIndex } = logic('passphrase');
+  assert.equal(globalThis.ToolboxWordlists.effLarge.length, 7776);
+  const phrase = generate({ words: 5, separator: 'dash', capitalize: true, number: false });
+  const parts = phrase.split('-');
+  assert.ok(parts.length >= 5, phrase);
+  assert.ok(/^[A-Z]/.test(phrase));
+  assert.match(generate({ words: 4, separator: 'none', capitalize: false, number: true }), /^[a-z-]*\d[a-z-]*$/);
+  assert.equal(entropyBits({ words: 5 }), 65);
+  /* Values above the unbiased limit are thrown away. */
+  const values = [0xFFFFFFFF, 7];
+  assert.equal(randomIndex(10, (arr) => { arr[0] = values.shift(); }), 7);
+});
