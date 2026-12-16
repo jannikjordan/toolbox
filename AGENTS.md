@@ -7,7 +7,7 @@ Instructions for every AI agent (Claude Code, Codex, others) working in this rep
 Toolbox: a suite of small browser tools (text converters, generators, file helpers).
 Everything runs client-side. No server, no tracking, no network calls.
 
-- Repo: `jannikjordan/toolbox`. Default branch: `dev` (staging). Work on feature branches, open PRs against `dev`. Never open PRs against `main`: `promote.yml` does that.
+- Repo: `jannikjordan/toolbox`. Default branch: `main` (production). `dev` is staging. Work on feature branches, open PRs against `dev`. Never open PRs against `main`: `promote.yml` does that.
 - Hosting: Cloudflare Pages (build `npm run build`, output `dist`). `main` is toolbox.jannikjordan.de, `dev` is toolbox-dev.jannikjordan.de.
 - Releases: automatic on every merge to `main` (tag `YYYY.MM.V`, notes from commit subjects, zip of `dist/`). Do not create tags by hand.
 

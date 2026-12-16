@@ -1,8 +1,10 @@
 name: Release
 
-# 1. Jannik approves the dev -> main PR: run the test suite and build on the approved commit.
+# 1. Jannik approves the dev -> main PR (or a Dependabot security PR, which always targets main):
+#    run the test suite and build on the approved commit.
 #    Green: wait for ci-ok, merge. Red: comment on the PR, Jannik steps in.
-# 2. On every new main commit: tag YYYY.MM.V, write notes from commits, publish the offline zip.
+# 2. On every new main commit: tag YYYY.MM.V, write notes from commits, publish the offline zip,
+#    then merge main back into dev so staging never falls behind (security fixes land on main first).
 # The merge runs here (not via auto-merge) because a merge made with GITHUB_TOKEN would not
 # start a push workflow on main. A manual merge on GitHub triggers the push path instead.
 on:
@@ -25,8 +27,8 @@ jobs:
       github.event_name == 'pull_request_review' &&
       github.event.review.state == 'approved' &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.ref == 'dev' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.head.ref == 'dev' || github.event.pull_request.user.login == 'dependabot[bot]')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -47,8 +49,8 @@ jobs:
       github.event_name == 'pull_request_review' &&
       github.event.review.state == 'approved' &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.ref == 'dev' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.head.ref == 'dev' || github.event.pull_request.user.login == 'dependabot[bot]')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,12 +75,14 @@ jobs:
             echo "Waiting for ci-ok ($i/60)..."; sleep 30
           done
           echo "::error::ci-ok did not finish in 30 minutes."; exit 1
-      - name: Merge dev into main
+      - name: Merge into main
         env:
           GH_TOKEN: ${{ github.token }}
+          # dev -> main keeps a merge commit so both branches share history; Dependabot PRs squash.
+          METHOD: ${{ github.event.pull_request.head.ref == 'dev' && '--merge' || '--squash' }}
         run: >-
           gh pr merge "${{ github.event.pull_request.number }}"
-          --repo "${{ github.repository }}" --merge
+          --repo "${{ github.repository }}" "$METHOD"
           --match-head-commit "${{ github.event.pull_request.head.sha }}"
 
   report-failure:
@@ -145,3 +149,36 @@ jobs:
           --target "$(git rev-parse HEAD)"
           --title "Toolbox $TAG"
           --notes-file notes.md
+
+  # Keep dev up to date with main (e.g. after a security fix merged straight into main).
+  sync-dev:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+      - name: Merge main into dev
+        id: sync
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898233+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "dev already contains main."; echo "pushed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git merge --no-edit origin/main -m "chore: sync main into dev" \
+            || { echo "::error::main does not merge cleanly into dev, merge it by hand."; exit 1; }
+          git push origin HEAD:dev
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      # A push made with GITHUB_TOKEN starts no workflows: run promote (which runs CI) explicitly.
+      - name: Promote dev again
+        if: steps.sync.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run promote.yml --repo "${{ github.repository }}" --ref dev
