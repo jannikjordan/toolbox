@@ -159,14 +159,75 @@
     return h('span', { class: 'file-button' }, [btn, input]);
   }
 
-  /* Save text as a file without a server: a Blob URL on a temporary link. */
-  function download(filename, text, mime) {
-    var url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+  /* Save text or a Blob as a file without a server: a Blob URL on a temporary link. */
+  function download(filename, data, mime) {
+    var blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
     var link = h('a', { href: url, download: filename, class: 'visually-hidden' });
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  /*
+   * Area that takes a file by drop, click (file picker) or paste (Ctrl+V / Cmd+V anywhere on the page).
+   * opts: label, hint, accept (for example 'image/*'), onFile(file), onError(message).
+   * Returns { el, destroy }; call destroy() when the tool unmounts to drop the page-wide paste listener.
+   */
+  function dropZone(opts) {
+    var accept = opts.accept || '';
+    var input = h('input', { type: 'file', class: 'visually-hidden', accept: accept || null, tabindex: '-1', 'aria-hidden': 'true' });
+    var zone = h('div', {
+      class: 'drop-zone', tabindex: '0', role: 'button',
+      'aria-label': (opts.label || 'Drop a file') + '. Press Enter to pick a file, or paste with Ctrl+V.'
+    }, [
+      h('span', { class: 'drop-zone__label' }, opts.label || 'Drop a file here'),
+      h('span', { class: 'drop-zone__hint' }, opts.hint || 'or paste with Ctrl+V / Cmd+V, or click to pick one'),
+      input
+    ]);
+
+    function matches(file) {
+      if (!accept) return true;
+      return accept.split(',').some(function (rule) {
+        rule = rule.trim();
+        if (rule.slice(-2) === '/*') return file.type.indexOf(rule.slice(0, -1)) === 0;
+        if (rule.charAt(0) === '.') return file.name.toLowerCase().slice(-rule.length) === rule.toLowerCase();
+        return file.type === rule;
+      });
+    }
+
+    function take(files) {
+      var file = Array.prototype.filter.call(files || [], matches)[0];
+      if (file) opts.onFile(file);
+      else if (opts.onError) opts.onError('That is not a supported file.');
+    }
+
+    function onPaste(e) {
+      var files = e.clipboardData && e.clipboardData.files;
+      var file = files && Array.prototype.filter.call(files, matches)[0];
+      if (file) {
+        e.preventDefault();
+        opts.onFile(file);
+      } else if (document.activeElement === zone && opts.onError) {
+        opts.onError('The clipboard holds no supported file.');
+      }
+    }
+
+    input.addEventListener('change', function () { take(input.files); input.value = ''; });
+    zone.addEventListener('click', function () { input.click(); });
+    zone.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+    });
+    zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('is-dragover'); });
+    zone.addEventListener('dragleave', function () { zone.classList.remove('is-dragover'); });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.classList.remove('is-dragover');
+      take(e.dataTransfer && e.dataTransfer.files);
+    });
+    document.addEventListener('paste', onPaste);
+    return { el: zone, destroy: function () { document.removeEventListener('paste', onPaste); } };
   }
 
   /*
@@ -319,7 +380,7 @@
   global.Toolbox.ui = {
     h: h, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, editGrid: editGrid, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, dropZone: dropZone, editGrid: editGrid, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, textIO: textIO
   };
 })(window);
