@@ -26,6 +26,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
+          # Review request = notification on Jannik's phone (CODEOWNERS requests it too).
+          OWNER: ${{ github.repository_owner }}
         run: |
           ahead=$(gh api "repos/$REPO/compare/main...dev" --jq .ahead_by)
           if [ "$ahead" = 0 ]; then echo "dev has nothing new for main."; exit 0; fi
@@ -33,6 +35,7 @@ jobs:
           pr=$(gh pr list --repo "$REPO" --base main --head dev --state open --json number --jq '.[0].number // empty')
           if [ -z "$pr" ]; then
             gh pr create --repo "$REPO" --base main --head dev \
+              --reviewer "$OWNER" --assignee "$OWNER" \
               --title "Release: dev to main" \
               --body "Staging (dev) is ready for production.
 
