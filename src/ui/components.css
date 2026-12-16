@@ -156,6 +156,7 @@
   color: var(--color-text);
   font-size: var(--text-md);
   line-height: 1.6;
+  tab-size: 4;
 }
 .textarea:focus { outline: none; }
 .textarea.is-error { color: var(--color-danger); }

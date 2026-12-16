@@ -9,6 +9,7 @@
   global.Toolbox.defineCategories([
     { id: 'text', name: 'Text' },
     { id: 'encoding', name: 'Encoding' },
+    { id: 'code', name: 'Code' },
     { id: 'generators', name: 'Generators' }
   ]);
 })(typeof window !== 'undefined' ? window : globalThis);
