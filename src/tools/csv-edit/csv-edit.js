@@ -75,7 +75,7 @@
     category: 'data',
     icon: 'sheet',
     description: 'Edit CSV as text or as a table, both stay in sync. Add, delete and sort rows and columns, or build a CSV from scratch.',
-    keywords: ['csv', 'table', 'excel', 'spreadsheet', 'semicolon', 'edit', 'tsv'],
+    keywords: ['csv', 'table', 'excel', 'spreadsheet', 'semicolon', 'edit', 'tsv', 'tabelle', 'bearbeiten'],
     logic: { parse: parse, toCsv: toCsv, sortRows: sortRows, normalize: normalize },
     render: function (container, ui) {
       var h = ui.h;

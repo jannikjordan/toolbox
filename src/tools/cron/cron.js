@@ -153,7 +153,7 @@
     category: 'code',
     icon: 'calendar',
     description: 'What a cron expression means in plain words, when it runs next, and a builder for new ones.',
-    keywords: ['cron', 'crontab', 'schedule', 'job', 'timer', 'next run', 'quartz', 'planner'],
+    keywords: ['cron', 'crontab', 'schedule', 'job', 'timer', 'next run', 'quartz', 'planner', 'zeitplan', 'aufgabenplanung'],
     logic: { parse: parse, nextRuns: nextRuns, describe: describe, formatRun: formatRun, normalize: normalize },
     render: function (container, ui) {
       var h = ui.h;

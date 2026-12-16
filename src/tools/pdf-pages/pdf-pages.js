@@ -112,7 +112,7 @@
     category: 'files',
     icon: 'files',
     description: 'Merge PDFs, pick and reorder pages, rotate single pages, split into parts. Nothing is uploaded.',
-    keywords: ['pdf', 'merge', 'combine', 'join', 'split', 'extract', 'rotate', 'pages', 'reorder', 'delete pages'],
+    keywords: ['pdf', 'merge', 'combine', 'join', 'split', 'extract', 'rotate', 'pages', 'reorder', 'delete pages', 'zusammenfügen', 'teilen', 'drehen', 'seiten', 'sortieren', 'löschen'],
     logic: { parseRanges: parseRanges, paperLabel: paperLabel, normRotation: normRotation, load: load, build: build },
     render: function (container, ui) {
       var h = ui.h;

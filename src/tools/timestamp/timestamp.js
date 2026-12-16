@@ -148,7 +148,7 @@
     category: 'encoding',
     icon: 'clock',
     description: 'Unix time, ISO 8601, Excel dates and plain dates in every common format, local and in another time zone.',
-    keywords: ['timestamp', 'unix', 'epoch', 'time', 'date', 'iso 8601', 'utc', 'timezone', 'excel', 'convert'],
+    keywords: ['timestamp', 'unix', 'epoch', 'time', 'date', 'iso 8601', 'utc', 'timezone', 'excel', 'convert', 'datum', 'zeit', 'uhrzeit', 'zeitstempel', 'zeitzone'],
     logic: { parse: parse, formats: formats, isoWeek: isoWeek, relative: relative },
     render: function (container, ui) {
       var h = ui.h;

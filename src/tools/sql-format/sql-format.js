@@ -473,7 +473,7 @@
     category: 'code',
     icon: 'database',
     description: 'Format T-SQL in your own style, compact, all left, the common standard, or squeeze it into one line.',
-    keywords: ['sql', 'tsql', 't-sql', 'mssql', 'query', 'beautify', 'pretty', 'minify', 'one line'],
+    keywords: ['sql', 'tsql', 't-sql', 'mssql', 'query', 'beautify', 'pretty', 'minify', 'one line', 'format', 'formatieren'],
     logic: { format: format, tokenize: tokenize, styles: STYLES },
     render: function (container, ui) {
       var store = global.Toolbox.storage;

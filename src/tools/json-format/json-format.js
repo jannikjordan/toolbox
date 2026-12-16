@@ -119,7 +119,7 @@
     category: 'code',
     icon: 'braces',
     description: 'Pretty print or minify JSON to one line, sort keys, and see exactly where it is broken.',
-    keywords: ['json', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'lint', 'sort'],
+    keywords: ['json', 'pretty', 'beautify', 'minify', 'one line', 'validate', 'lint', 'sort', 'format', 'formatieren'],
     logic: { format: format, findError: findError },
     render: function (container, ui) {
       var store = global.Toolbox.storage;

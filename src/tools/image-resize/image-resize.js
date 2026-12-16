@@ -94,7 +94,7 @@
     category: 'files',
     icon: 'image-down',
     description: 'Resize an image and save it as PNG, JPEG or WebP. Drop, pick or paste it; nothing is uploaded.',
-    keywords: ['image', 'resize', 'scale', 'convert', 'png', 'jpg', 'jpeg', 'webp', 'compress', 'picture', 'photo', 'screenshot'],
+    keywords: ['image', 'resize', 'scale', 'convert', 'png', 'jpg', 'jpeg', 'webp', 'compress', 'picture', 'photo', 'screenshot', 'smaller', 'bigger', 'shrink', 'size', 'bild', 'foto', 'verkleinern', 'vergrößern', 'größe ändern', 'umwandeln'],
     logic: { parseSide: parseSide, resizeTo: resizeTo, percentOf: percentOf, defaultFormat: defaultFormat, outputName: outputName, formatBytes: formatBytes },
     render: function (container, ui) {
       var h = ui.h;

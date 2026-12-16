@@ -49,7 +49,7 @@
     category: 'generators',
     icon: 'dices',
     description: 'Passwords, tokens and IDs with your choice of length and characters.',
-    keywords: ['password', 'token', 'generator', 'random'],
+    keywords: ['password', 'token', 'generator', 'random', 'password generator', 'passwort', 'kennwort', 'generate', 'create', 'strong'],
     logic: { buildPool: buildPool, generate: generate, entropyBits: entropyBits, strength: strength },
     render: function (container, ui) {
       var h = ui.h;

@@ -21,31 +21,38 @@
     return match ? match[1] : null;
   }
 
+  function navLink(tool, active) {
+    return h('a', {
+      class: 'nav-link' + (tool.id === active ? ' is-active' : ''),
+      href: '#/' + tool.id,
+      'aria-current': tool.id === active ? 'page' : null
+    }, [ui.icon(iconOf(tool)), h('span', {}, tool.name)]);
+  }
+
+  /* Without a query: groups by category. With one: a flat list, best match first, so Enter opens the best hit. */
   function renderNav(filter) {
-    var query = (filter || '').trim().toLowerCase();
+    var query = (filter || '').trim();
     var active = currentId();
     nav.textContent = '';
-    Toolbox.groups().forEach(function (group) {
-      var items = group.tools.filter(function (tool) {
-        if (!query) return true;
-        var haystack = [tool.name, tool.description].concat(tool.keywords || []).join(' ').toLowerCase();
-        return haystack.indexOf(query) !== -1;
+    if (query) {
+      var hits = Toolbox.search(query);
+      if (hits.length) {
+        nav.appendChild(h('div', { class: 'nav-group' }, [
+          h('div', { class: 'nav-group__title' }, hits.length === 1 ? '1 result' : hits.length + ' results'),
+          hits.map(function (tool) { return navLink(tool, active); })
+        ]));
+      }
+    } else {
+      Toolbox.groups().forEach(function (group) {
+        nav.appendChild(
+          h('div', { class: 'nav-group' }, [
+            h('div', { class: 'nav-group__title' }, group.name),
+            group.tools.map(function (tool) { return navLink(tool, active); })
+          ])
+        );
       });
-      if (!items.length) return;
-      nav.appendChild(
-        h('div', { class: 'nav-group' }, [
-          h('div', { class: 'nav-group__title' }, group.name),
-          items.map(function (tool) {
-            return h('a', {
-              class: 'nav-link' + (tool.id === active ? ' is-active' : ''),
-              href: '#/' + tool.id,
-              'aria-current': tool.id === active ? 'page' : null
-            }, [ui.icon(iconOf(tool)), h('span', {}, tool.name)]);
-          })
-        ])
-      );
-    });
-    if (!nav.children.length) nav.appendChild(h('p', { class: 'nav-empty' }, 'No tool matches.'));
+    }
+    if (!nav.children.length) nav.appendChild(h('p', { class: 'nav-empty' }, 'No tool matches. Try another word, for example "pdf" or "password".'));
   }
 
   /* A tool without its own icon shows its category's icon. */
@@ -64,21 +71,35 @@
     ]);
   }
 
-  /* Start page: one compact box per category, in the sidebar's order, flowing into columns so it fits one screen. */
+  /* Start page: one compact box per category, in the sidebar's order, flowing into columns so it fits one screen.
+     While searching, the matching tools only. */
   function renderHome() {
+    var query = search.value.trim();
+    var sections;
+    if (query) {
+      var hits = Toolbox.search(query);
+      sections = hits.length
+        ? h('div', { class: 'tool-sections' }, h('section', { class: 'tool-section', 'aria-labelledby': 'home-results' }, [
+          h('h2', { class: 'tool-section__title', id: 'home-results' }, [ui.icon('search'), h('span', {}, hits.length === 1 ? '1 result' : hits.length + ' results')]),
+          h('div', { class: 'tool-grid' }, hits.map(toolCard))
+        ]))
+        : h('p', { class: 'muted' }, 'No tool matches "' + query + '". Try another word, for example "pdf" or "password".');
+    } else {
+      sections = h('div', { class: 'tool-sections' }, Toolbox.groups().map(function (group) {
+        var headingId = 'home-' + group.id;
+        return h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
+          h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
+          h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
+        ]);
+      }));
+    }
     main.appendChild(
       h('div', { class: 'page' }, [
         h('header', { class: 'page-header' }, [
           h('h1', { class: 'page-title' }, 'Toolbox'),
           h('p', { class: 'page-lead' }, 'Small tools that run fully in your browser. Nothing is uploaded.')
         ]),
-        h('div', { class: 'tool-sections' }, Toolbox.groups().map(function (group) {
-          var headingId = 'home-' + group.id;
-          return h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
-            h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
-            h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
-          ]);
-        }))
+        sections
       ])
     );
   }
@@ -131,7 +152,13 @@
     themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
   }
 
-  search.addEventListener('input', function () { renderNav(search.value); });
+  search.addEventListener('input', function () {
+    renderNav(search.value);
+    if (!currentId()) {
+      main.textContent = '';
+      renderHome();
+    }
+  });
   search.addEventListener('keydown', function (event) {
     if (event.key !== 'Enter') return;
     var first = nav.querySelector('.nav-link');

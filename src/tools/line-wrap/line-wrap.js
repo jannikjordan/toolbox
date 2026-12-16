@@ -58,7 +58,7 @@
     category: 'text',
     icon: 'text-wrap',
     description: 'Add text before and after every line, handle the first and last line, keep lines or join them into one. For SQL IN lists and more.',
-    keywords: ['prefix', 'suffix', 'sql', 'in', 'quote', 'join', 'lines', 'list', 'comma'],
+    keywords: ['prefix', 'suffix', 'sql', 'in', 'quote', 'join', 'lines', 'list', 'comma', 'wrap', 'zeilen', 'komma', 'anführungszeichen'],
     logic: { wrap: wrap, preset: preset },
     render: function (container, ui) {
       var h = ui.h;

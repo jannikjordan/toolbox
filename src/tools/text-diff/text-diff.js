@@ -186,7 +186,7 @@
     category: 'text',
     icon: 'git-compare',
     description: 'Compare two texts: changed lines and words, side by side or unified, plus a patch to copy.',
-    keywords: ['diff', 'compare', 'difference', 'changes', 'patch', 'merge', 'text', 'versions'],
+    keywords: ['diff', 'compare', 'difference', 'changes', 'patch', 'merge', 'text', 'versions', 'vergleichen', 'unterschied', 'änderungen'],
     logic: { compare: compare, stats: stats, onlyChanges: onlyChanges, patch: patch, splitLines: splitLines },
     render: function (container, ui) {
       var h = ui.h;
