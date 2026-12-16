@@ -31,7 +31,8 @@ src/core/registry.js     Toolbox.register / get / list / groups / category
 src/core/categories.js   the only list of sidebar categories (id, name, order)
 src/core/storage.js      localStorage wrapper (falls back to memory)
 src/core/palette.js      command palette (search popup: /, Ctrl+K / Cmd+K, recents)
-src/core/app.js          sidebar, hash router (#/tool-id), theme
+src/core/build-info.js   which build this is ("local" in the source; scripts/build.js writes the real one)
+src/core/app.js          header bar, sidebar, hash router (#/tool-id), theme, build badge
 src/ui/tokens.css        design tokens: colors, spacing, fonts (light + dark)
 src/ui/base.css          reset, shell, page layout
 src/ui/components.css    one block per component

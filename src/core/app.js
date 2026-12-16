@@ -11,7 +11,8 @@
 
   var nav = document.getElementById('app-nav');
   var main = document.getElementById('app-main');
-  var searchButtons = [document.getElementById('search-open'), document.getElementById('search-open-mobile')];
+  var searchButton = document.getElementById('search-open');
+  var buildBadge = document.getElementById('build-badge');
   var navToggle = document.getElementById('nav-toggle');
   var themeToggle = document.getElementById('theme-toggle');
   var cleanup = null;
@@ -123,9 +124,35 @@
     main.focus({ preventScroll: true });
   }
 
+  /* The button shows the mode it switches to. */
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+    themeToggle.textContent = '';
+    themeToggle.appendChild(ui.icon(theme === 'dark' ? 'sun' : 'moon'));
+  }
+
+  /*
+   * Which build is running (src/core/build-info.js, written by scripts/build.js): a release shows its
+   * version and links to the release, any other build its commit, the unbuilt source "local".
+   */
+  function renderBuildBadge(info) {
+    info = info || { kind: 'local' };
+    buildBadge.textContent = '';
+    buildBadge.className = 'build-badge' + (info.kind === 'release' ? '' : ' build-badge--dev');
+    if (info.kind === 'release') {
+      buildBadge.append(ui.icon('tag'), info.version);
+      buildBadge.title = 'Release ' + info.version + '. Open the release notes on GitHub.';
+    } else if (info.kind === 'commit') {
+      buildBadge.append(ui.icon('git-commit-horizontal'), (info.branch && info.branch !== 'HEAD' && info.branch.length <= 12 ? info.branch + ' \u00B7 ' : '') + info.commit.slice(0, 7));
+      buildBadge.title = 'Test build of commit ' + info.commit.slice(0, 7) + '. Open the commit on GitHub.';
+    } else {
+      buildBadge.textContent = 'local';
+      buildBadge.title = 'Running from the source files, not from a build.';
+    }
+    if (info.url) buildBadge.href = info.url;
+    else buildBadge.removeAttribute('href');
+    buildBadge.hidden = false;
   }
 
   var palette = Toolbox.palette.init({
@@ -134,9 +161,7 @@
       if (currentId() !== tool.id) global.location.hash = '#/' + tool.id;
     }
   });
-  searchButtons.forEach(function (button) {
-    if (button) button.addEventListener('click', palette.open);
-  });
+  searchButton.addEventListener('click', palette.open);
   document.querySelector('.search__kbd').textContent = Toolbox.palette.shortcutLabel();
 
   navToggle.addEventListener('click', function () {
@@ -149,6 +174,9 @@
     Toolbox.storage.write('theme', next);
     applyTheme(next);
   });
+
+  navToggle.appendChild(ui.icon('menu'));
+  renderBuildBadge(Toolbox.build);
 
   var prefersDark = global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches;
   applyTheme(Toolbox.storage.read('theme', prefersDark ? 'dark' : 'light'));
