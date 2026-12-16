@@ -165,7 +165,7 @@
   function textField(opts) {
     var id = nextId('field');
     var input = h('input', {
-      id: id, type: 'text', class: 'input', spellcheck: 'false', autocomplete: 'off',
+      id: id, type: opts.type || 'text', class: 'input', spellcheck: 'false', autocomplete: 'off',
       value: opts.value || '', placeholder: opts.placeholder || null,
       onInput: function () { if (opts.onInput) opts.onInput(input.value); }
     });

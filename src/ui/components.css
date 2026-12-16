@@ -459,3 +459,7 @@ a.btn { text-decoration: none; }
 .diff__word--del { background: var(--color-diff-del-strong); }
 .diff__skip { padding: var(--space-1) var(--space-4); background: var(--color-surface-2); color: var(--color-muted); font-family: var(--font-sans); font-size: var(--text-xs); }
 .diff__empty { padding: var(--space-4); }
+
+/* QR: the exact text that goes into the code */
+.qr-payload { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-muted); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.qr-payload:empty { display: none; }
