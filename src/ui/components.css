@@ -433,6 +433,10 @@ a.btn { text-decoration: none; }
   background: var(--color-surface);
   break-inside: avoid;
 }
+/* A long category may continue in the next column (with its own box) so the page fits one screen. */
+.tool-section--long { break-inside: auto; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tool-section__title { break-after: avoid; }
+.tool-card { break-inside: avoid; }
 .tool-section__title {
   display: flex;
   align-items: center;
