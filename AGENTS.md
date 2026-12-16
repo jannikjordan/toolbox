@@ -30,7 +30,8 @@ _headers                 security headers for Cloudflare Pages
 src/core/registry.js     Toolbox.register / get / list / groups / category
 src/core/categories.js   the only list of sidebar categories (id, name, order)
 src/core/storage.js      localStorage wrapper (falls back to memory)
-src/core/app.js          sidebar, search, hash router (#/tool-id), theme
+src/core/palette.js      command palette (search popup: /, Ctrl+K / Cmd+K, recents)
+src/core/app.js          sidebar, hash router (#/tool-id), theme
 src/ui/tokens.css        design tokens: colors, spacing, fonts (light + dark)
 src/ui/base.css          reset, shell, page layout
 src/ui/components.css    one block per component

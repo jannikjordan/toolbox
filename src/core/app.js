@@ -11,7 +11,7 @@
 
   var nav = document.getElementById('app-nav');
   var main = document.getElementById('app-main');
-  var search = document.getElementById('tool-search');
+  var searchButtons = [document.getElementById('search-open'), document.getElementById('search-open-mobile')];
   var navToggle = document.getElementById('nav-toggle');
   var themeToggle = document.getElementById('theme-toggle');
   var cleanup = null;
@@ -29,30 +29,18 @@
     }, [ui.icon(iconOf(tool)), h('span', {}, tool.name)]);
   }
 
-  /* Without a query: groups by category. With one: a flat list, best match first, so Enter opens the best hit. */
-  function renderNav(filter) {
-    var query = (filter || '').trim();
+  /* Sidebar: every tool, grouped by category. Searching happens in the command palette. */
+  function renderNav() {
     var active = currentId();
     nav.textContent = '';
-    if (query) {
-      var hits = Toolbox.search(query);
-      if (hits.length) {
-        nav.appendChild(h('div', { class: 'nav-group' }, [
-          h('div', { class: 'nav-group__title' }, hits.length === 1 ? '1 result' : hits.length + ' results'),
-          hits.map(function (tool) { return navLink(tool, active); })
-        ]));
-      }
-    } else {
-      Toolbox.groups().forEach(function (group) {
-        nav.appendChild(
-          h('div', { class: 'nav-group' }, [
-            h('div', { class: 'nav-group__title' }, group.name),
-            group.tools.map(function (tool) { return navLink(tool, active); })
-          ])
-        );
-      });
-    }
-    if (!nav.children.length) nav.appendChild(h('p', { class: 'nav-empty' }, 'No tool matches. Try another word, for example "pdf" or "password".'));
+    Toolbox.groups().forEach(function (group) {
+      nav.appendChild(
+        h('div', { class: 'nav-group' }, [
+          h('div', { class: 'nav-group__title' }, group.name),
+          group.tools.map(function (tool) { return navLink(tool, active); })
+        ])
+      );
+    });
   }
 
   /* A tool without its own icon shows its category's icon. */
@@ -71,28 +59,15 @@
     ]);
   }
 
-  /* Start page: one compact box per category, in the sidebar's order, flowing into columns so it fits one screen.
-     While searching, the matching tools only. */
+  /* Start page: one compact box per category, in the sidebar's order, flowing into columns so it fits one screen. */
   function renderHome() {
-    var query = search.value.trim();
-    var sections;
-    if (query) {
-      var hits = Toolbox.search(query);
-      sections = hits.length
-        ? h('div', { class: 'tool-sections' }, h('section', { class: 'tool-section', 'aria-labelledby': 'home-results' }, [
-          h('h2', { class: 'tool-section__title', id: 'home-results' }, [ui.icon('search'), h('span', {}, hits.length === 1 ? '1 result' : hits.length + ' results')]),
-          h('div', { class: 'tool-grid' }, hits.map(toolCard))
-        ]))
-        : h('p', { class: 'muted' }, 'No tool matches "' + query + '". Try another word, for example "pdf" or "password".');
-    } else {
-      sections = h('div', { class: 'tool-sections' }, Toolbox.groups().map(function (group) {
-        var headingId = 'home-' + group.id;
-        return h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
-          h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
-          h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
-        ]);
-      }));
-    }
+    var sections = h('div', { class: 'tool-sections' }, Toolbox.groups().map(function (group) {
+      var headingId = 'home-' + group.id;
+      return h('section', { class: 'tool-section', 'aria-labelledby': headingId }, [
+        h('h2', { class: 'tool-section__title', id: headingId }, [ui.icon(group.icon || 'wrench'), h('span', {}, group.name)]),
+        h('div', { class: 'tool-grid' }, group.tools.map(toolCard))
+      ]);
+    }));
     main.appendChild(
       h('div', { class: 'page' }, [
         h('header', { class: 'page-header' }, [
@@ -137,12 +112,13 @@
     var tool = id && Toolbox.get(id);
     if (tool) {
       document.title = tool.name + ' · Toolbox';
+      palette.remember(tool.id);
       renderTool(tool);
     } else {
       document.title = 'Toolbox';
       renderHome();
     }
-    renderNav(search.value);
+    renderNav();
     document.body.classList.remove('nav-open');
     main.focus({ preventScroll: true });
   }
@@ -152,26 +128,16 @@
     themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
   }
 
-  search.addEventListener('input', function () {
-    renderNav(search.value);
-    if (!currentId()) {
-      main.textContent = '';
-      renderHome();
+  var palette = Toolbox.palette.init({
+    iconOf: iconOf,
+    onOpen: function (tool) {
+      if (currentId() !== tool.id) global.location.hash = '#/' + tool.id;
     }
   });
-  search.addEventListener('keydown', function (event) {
-    if (event.key !== 'Enter') return;
-    var first = nav.querySelector('.nav-link');
-    if (first) global.location.hash = first.getAttribute('href');
+  searchButtons.forEach(function (button) {
+    if (button) button.addEventListener('click', palette.open);
   });
-
-  document.addEventListener('keydown', function (event) {
-    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
-    if (event.key === '/' && !typing) {
-      event.preventDefault();
-      search.focus();
-    }
-  });
+  document.querySelector('.search__kbd').textContent = Toolbox.palette.shortcutLabel();
 
   navToggle.addEventListener('click', function () {
     var open = document.body.classList.toggle('nav-open');

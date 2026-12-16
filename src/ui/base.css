@@ -113,6 +113,7 @@ code, pre, textarea { font-family: var(--font-mono); }
 .page-body { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--space-4); min-height: 0; }
 
 .mobile-bar { display: none; }
+.mobile-bar .brand { margin-right: auto; }
 
 @media (max-width: 760px) {
   /* Phones scroll the page as usual. */
@@ -121,7 +122,7 @@ code, pre, textarea { font-family: var(--font-mono); }
   .mobile-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: var(--space-2);
     padding: var(--space-3) var(--space-4);
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
