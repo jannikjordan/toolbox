@@ -173,6 +173,16 @@
     return { el: el, input: input, value: function () { return input.value; }, set: function (value) { input.value = value; } };
   }
 
+  /* Native select with a label. options: [{ value, label }]. */
+  function select(opts) {
+    var id = nextId('select');
+    var input = h('select', { id: id, class: 'input select', onChange: function () { if (opts.onChange) opts.onChange(input.value); } },
+      opts.options.map(function (o) { return h('option', { value: o.value }, o.label); }));
+    input.value = opts.value;
+    var el = h('div', { class: 'field' }, [h('label', { class: 'field__label', for: id }, opts.label), input]);
+    return { el: el, input: input, value: function () { return input.value; }, set: function (v) { input.value = v; } };
+  }
+
   function fieldGrid(children) {
     return h('div', { class: 'field-grid' }, children);
   }
@@ -443,7 +453,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, dropZone: dropZone, iconButton: iconButton, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, textIO: textIO
   };
 })(window);
