@@ -128,6 +128,22 @@
     return { el: el, input: input, value: function () { return Number(input.value); } };
   }
 
+  /* Single line text input with a label. Keeps leading and trailing spaces on purpose. */
+  function textField(opts) {
+    var id = nextId('field');
+    var input = h('input', {
+      id: id, type: 'text', class: 'input', spellcheck: 'false', autocomplete: 'off',
+      value: opts.value || '', placeholder: opts.placeholder || null,
+      onInput: function () { if (opts.onInput) opts.onInput(input.value); }
+    });
+    var el = h('div', { class: 'field' }, [h('label', { class: 'field__label', for: id }, opts.label), input]);
+    return { el: el, input: input, value: function () { return input.value; }, set: function (value) { input.value = value; } };
+  }
+
+  function fieldGrid(children) {
+    return h('div', { class: 'field-grid' }, children);
+  }
+
   function textarea(opts) {
     return h('textarea', {
       id: opts.id || nextId('text'),
@@ -206,7 +222,7 @@
 
   global.Toolbox.ui = {
     h: h, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
-    checkbox: checkbox, slider: slider, textarea: textarea, panel: panel, toolbar: toolbar,
+    checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, textIO: textIO
   };
 })(window);
