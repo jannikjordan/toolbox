@@ -393,6 +393,9 @@ a.btn { text-decoration: none; }
 .kv__label { color: var(--color-muted); font-size: var(--text-sm); }
 .kv__value { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; min-width: 0; }
 .kv__value code { overflow-wrap: anywhere; }
+.kv--pre .kv__value code { white-space: pre-wrap; }
+.kv.is-sample .kv__value code { color: var(--color-muted); }
+.panel__body > .stack > .kv { border: 0; border-radius: 0; }
 
 /* Badge */
 .badge {
