@@ -792,6 +792,59 @@
     return el;
   }
 
+  /*
+   * Collapsible tree of parsed JSON: objects and arrays are <details>, so mouse and keyboard
+   * work natively. The first two levels start open; deeper children are built when opened,
+   * which keeps big files fast. Returns { el, expandAll, collapseAll }.
+   */
+  function jsonTree(value) {
+    function typeOf(v) {
+      if (v === null) return 'null';
+      return Array.isArray(v) ? 'array' : typeof v;
+    }
+    function label(key, isIndex) {
+      if (key === null) return null;
+      return [h('span', { class: isIndex ? 'json-tree__index' : 'tok-key' }, isIndex ? String(key) : JSON.stringify(key)), h('span', { class: 'tok-punct' }, ': ')];
+    }
+    function leaf(key, isIndex, v) {
+      var t = typeOf(v);
+      var cls = t === 'string' ? 'tok-str' : (t === 'number' ? 'tok-num' : 'tok-lit');
+      return h('div', { class: 'json-tree__leaf' }, [label(key, isIndex), h('span', { class: cls }, JSON.stringify(v))]);
+    }
+    function node(key, isIndex, v, depth) {
+      var t = typeOf(v);
+      if (t !== 'object' && t !== 'array') return leaf(key, isIndex, v);
+      var keys = t === 'array' ? v.map(function (x, i) { return i; }) : Object.keys(v);
+      var count = keys.length + (t === 'array' ? (keys.length === 1 ? ' item' : ' items') : (keys.length === 1 ? ' key' : ' keys'));
+      var box = h('div', { class: 'json-tree__children' });
+      var built = false;
+      function build() {
+        if (built) return;
+        built = true;
+        keys.forEach(function (k) { box.appendChild(node(k, t === 'array', v[k], depth + 1)); });
+      }
+      var details = h('details', { class: 'json-tree__node', open: depth < 2 && keys.length > 0 }, [
+        h('summary', {}, [label(key, isIndex), h('span', { class: 'tok-punct' }, t === 'array' ? '[ ]' : '{ }'), h('span', { class: 'json-tree__count' }, count)]),
+        box
+      ]);
+      details.addEventListener('toggle', function () { if (details.open) build(); });
+      if (details.open) build();
+      return details;
+    }
+    var el = h('div', { class: 'json-tree' }, node(null, false, value, 0));
+    function setAll(open) {
+      // Opening builds children, which may add more closed nodes: repeat until none are left.
+      var guard = 0;
+      var nodes;
+      do {
+        nodes = Array.prototype.filter.call(el.querySelectorAll('details'), function (d) { return d.open !== open; });
+        nodes.forEach(function (d) { d.open = open; if (open) d.dispatchEvent(new Event('toggle')); });
+        guard += 1;
+      } while (open && nodes.length && guard < 50);
+    }
+    return { el: el, expandAll: function () { setAll(true); }, collapseAll: function () { setAll(false); } };
+  }
+
   function textIO(container, opts) {
     var inputId = nextId('in');
     var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, noWrap: opts.noWrap, onInput: update });
@@ -834,7 +887,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, codeView: codeView, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, codeView: codeView, jsonTree: jsonTree, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

@@ -293,6 +293,18 @@ a.btn { text-decoration: none; }
 .code-view:empty::before { content: attr(data-placeholder); color: var(--color-muted); }
 .code-view.is-error { color: var(--color-danger); white-space: pre-wrap; }
 .tok-key { color: var(--color-code-key); }
+
+/* JSON tree: collapsible view of parsed JSON (Toolbox.ui.jsonTree) */
+.json-tree-slot { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.json-tree-slot > .toolbar { padding: var(--space-2) var(--space-3) 0; }
+.json-tree { flex: 1; min-height: 0; padding: var(--space-3) var(--space-4); overflow: auto; font-family: var(--font-mono); font-size: var(--text-md); line-height: 1.7; font-variant-ligatures: none; }
+.json-tree__children { padding-left: var(--space-5); border-left: 1px solid var(--color-border-soft); margin-left: 5px; }
+.json-tree__node > summary { cursor: pointer; border-radius: var(--radius-sm); list-style-position: inside; }
+.json-tree__node > summary:hover { background: var(--color-surface-2); }
+.json-tree__node > summary:focus-visible { outline: var(--focus-ring); }
+.json-tree__leaf { padding-left: 1.1em; overflow-wrap: anywhere; }
+.json-tree__index { color: var(--color-muted); }
+.json-tree__count { margin-left: var(--space-2); color: var(--color-muted); font-family: var(--font-sans); font-size: var(--text-xs); }
 .tok-str { color: var(--color-code-str); }
 .tok-num, .tok-lit { color: var(--color-code-num); }
 .tok-kw, .tok-tag { color: var(--color-code-kw); }
