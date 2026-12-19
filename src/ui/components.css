@@ -267,6 +267,7 @@ a.btn { text-decoration: none; }
   tab-size: 4;
 }
 .textarea:focus { outline: none; }
+.textarea.is-dragover { background: var(--color-accent-soft); }
 .textarea.is-error { color: var(--color-danger); }
 .textarea--sm { min-height: 120px; }
 @media (max-width: 760px) {

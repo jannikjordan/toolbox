@@ -252,7 +252,7 @@
         onChange: function (v) { opts.indent = v; store.write('data-convert.options', opts); run(); }
       });
 
-      container.appendChild(ui.toolbar([indent.el, example, status]));
+      container.appendChild(ui.toolbar([indent.el, ui.wrapToggle(formats.map(function (f) { return boxes[f.id]; })), example, status]));
       container.appendChild(h('div', { class: 'grid-3' }, columns));
       container.appendChild(h('p', { class: 'muted' },
         'XML: attributes become "@name", text next to attributes or children becomes "#text", repeated elements become a list. Values from XML stay text.'));

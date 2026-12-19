@@ -303,7 +303,7 @@
       }
 
       container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [
-        ui.panel({ title: 'Headers', fill: true, body: input, actions: [example, open] }).el,
+        ui.panel({ title: 'Headers', fill: true, body: input, actions: [example, ui.wrapToggle([input]), open] }).el,
         ui.panel({ title: 'Analysis', padded: true, body: result }).el
       ]));
       run();
