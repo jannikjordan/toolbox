@@ -579,6 +579,19 @@ a.btn { text-decoration: none; }
 /* Cron: plain words summary and run list */
 .cron-summary { margin: 0; font-size: var(--text-lg); font-weight: 600; }
 .cron-summary:empty { display: none; }
+/* Meter: a share from 0 to 1 as a bar (Toolbox.ui.meter) */
+.meter { display: block; width: 100%; height: 8px; }
+.meter__track { fill: var(--color-surface-2); }
+.meter__fill { fill: var(--color-accent); }
+.meter--success .meter__fill { fill: var(--color-success-text); }
+.meter--warn .meter__fill { fill: var(--color-warn-text); }
+.meter--danger .meter__fill { fill: var(--color-danger); }
+
+/* A placeholder preview (sample shown before there is input) */
+
+/* Strength: meter with a note under a generated password */
+.strength { display: flex; flex-direction: column; gap: var(--space-1); }
+
 /* Bit view: an IPv4 address in binary with network and host bits (subnet) */
 .bit-view { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .bit-view__octets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }

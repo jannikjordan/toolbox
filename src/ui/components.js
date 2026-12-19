@@ -755,6 +755,27 @@
     return h('div', { class: 'stack' }, children);
   }
 
+  /*
+   * Horizontal bar for a share from 0 to 1 (strength, progress). An SVG with width attributes,
+   * so no inline styles. tone: success | warn | danger, or none for the accent colour.
+   */
+  function meter(share, tone, label) {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'meter' + (tone ? ' meter--' + tone : ''));
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', label || Math.round(share * 100) + '%');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    [['meter__track', 1], ['meter__fill', Math.max(0, Math.min(1, share))]].forEach(function (part) {
+      var rect = document.createElementNS(SVG_NS, 'rect');
+      rect.setAttribute('class', part[0]);
+      rect.setAttribute('width', part[1] * 100 + '%');
+      rect.setAttribute('height', '100%');
+      rect.setAttribute('rx', '3');
+      svg.appendChild(rect);
+    });
+    return svg;
+  }
+
   function badge(text, tone) {
     return h('span', { class: 'badge' + (tone ? ' badge--' + tone : '') }, text);
   }
@@ -888,6 +909,6 @@
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
     download: download, codeView: codeView, jsonTree: jsonTree, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
-    grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
+    grid: grid, stack: stack, meter: meter, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

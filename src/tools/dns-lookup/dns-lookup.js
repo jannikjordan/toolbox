@@ -227,12 +227,34 @@
         });
       }
 
+      /*
+       * The empty result shows something to click: the last lookups (kept in this browser only)
+       * and a few examples, so a first visit is one click from a real answer.
+       */
+      function showStart() {
+        setStatus('Results appear here. Lookups ask cloudflare-dns.com (DNS) and stat.ripe.net (IP owner); nothing is sent before you press Look up.');
+        var recent = store.read('dns-lookup.recent', []);
+        function chips(title, names) {
+          return h('div', { class: 'toolbar' }, [h('span', { class: 'muted' }, title)].concat(names.map(function (n) {
+            return ui.button({ label: n, size: 'sm', onClick: function () { start(n); } });
+          })));
+        }
+        if (recent.length) result.appendChild(chips('Recent:', recent));
+        result.appendChild(chips('Try:', ['example.com', 'github.com', '1.1.1.1']));
+      }
+
+      function remember(name) {
+        var recent = store.read('dns-lookup.recent', []).filter(function (n) { return n !== name; });
+        recent.unshift(name);
+        store.write('dns-lookup.recent', recent.slice(0, 6));
+      }
+
       function start(value, deeper) {
         var name = cleanName(value);
         if (!name) { setStatus('Type a domain, host name or IP address.', true); return; }
         if (!isIP(name) && !validName(name)) { setStatus('"' + name + '" is not a valid domain name or IP address.', true); return; }
         field.set(name);
-        if (!deeper) trail = [];
+        if (!deeper) { trail = []; remember(name); }
         if (trail[trail.length - 1] !== name) trail.push(name);
         drawTrail();
         var id = ++runId;
@@ -248,7 +270,7 @@
       var panel = ui.panel({ title: 'Result', padded: true, fill: true, body: [crumbs, result], actions: meta });
       panel.el.classList.add('panel--scroll');
       container.appendChild(panel.el);
-      setStatus('Results appear here. Lookups ask cloudflare-dns.com (DNS) and stat.ripe.net (IP owner); nothing is sent before you press Look up.');
+      showStart();
       field.input.focus();
       return function () { runId++; };
     }
