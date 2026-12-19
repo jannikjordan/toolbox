@@ -163,3 +163,17 @@ test('case converter shows every case at once', () => {
   assert.equal(all.length, 8);
   assert.deepEqual(all.find((r) => r.value === 'kebab'), { value: 'kebab', label: 'kebab-case', text: 'max-retries' });
 });
+
+test('base64 decode shows files instead of text', () => {
+  const { decodeBase64, dataUrl, base64Encode } = logic('encode');
+  const png = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0]).toString('base64');
+  assert.equal(decodeBase64(png).file.ext, 'png');
+  assert.equal(decodeBase64('data:image/png;base64,' + png).file.ext, 'png');
+  assert.equal(decodeBase64(Buffer.from('%PDF-1.7').toString('base64')).file.ext, 'pdf');
+  assert.equal(decodeBase64(Buffer.from([0xC3, 0x28, 0xFF]).toString('base64')).file.ext, 'bin');
+  assert.deepEqual(decodeBase64(base64Encode('Grüße')), { text: 'Grüße' });
+  const svg = decodeBase64(base64Encode('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>'));
+  assert.equal(svg.file.ext, 'svg');
+  assert.ok(svg.text.startsWith('<?xml'));
+  assert.equal(dataUrl('image/png', new Uint8Array([1, 2, 3])), 'data:image/png;base64,AQID');
+});
