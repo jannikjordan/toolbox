@@ -58,3 +58,12 @@ test('mail: empty or headerless input', () => {
   assert.equal(mail.duration(42), '42 s');
   assert.equal(mail.duration(5400), '1.5 h');
 });
+
+test('mail headers: share of delivery time per hop', () => {
+  const { delayShare } = require('./load').Toolbox.get('mail-headers').logic;
+  assert.equal(delayShare(30, 60), 0.5);
+  assert.equal(delayShare(-5, 60), 0);
+  assert.equal(delayShare(null, 60), 0);
+  assert.equal(delayShare(10, 0), 0);
+  assert.equal(delayShare(90, 60), 1);
+});
