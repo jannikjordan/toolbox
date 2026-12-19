@@ -336,6 +336,8 @@ a.btn { text-decoration: none; }
   .panel--fill > .panel__body { overflow: hidden; }
   /* A long list of results scrolls inside its own box. */
   .page-body > :has(> .kv) { display: flex; flex-direction: column; min-height: 0; }
+  /* A result list one stack deeper (fields above, results below) shrinks and scrolls the same way. */
+  .page-body > .stack:has(> .stack > .kv), .page-body > .stack > .stack:has(> .kv) { display: flex; flex-direction: column; min-height: 0; }
   .page-body .kv { flex-shrink: 1; min-height: 0; overflow: auto; }
   /* Dragging one editor taller would break the equal heights. */
   .panel--fill .textarea { resize: none; }
@@ -577,6 +579,28 @@ a.btn { text-decoration: none; }
 /* Cron: plain words summary and run list */
 .cron-summary { margin: 0; font-size: var(--text-lg); font-weight: 600; }
 .cron-summary:empty { display: none; }
+/* Bit view: an IPv4 address in binary with network and host bits (subnet) */
+.bit-view { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.bit-view__octets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+.bit-view__octet { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; }
+.bit-view__bits { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; width: 100%; }
+.bit-view__bit { padding: 2px 0; border-radius: 3px; background: var(--color-surface-2); color: var(--color-muted); font-family: var(--font-mono); font-size: var(--text-xs); text-align: center; }
+.bit-view__bit.is-net { background: var(--color-accent-soft); color: var(--color-accent-text); font-weight: 600; }
+.bit-view__value { font-family: var(--font-mono); font-size: var(--text-md); font-weight: 600; }
+.bit-view__legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--color-muted); font-size: var(--text-xs); }
+.bit-view__key { width: 12px; height: 12px; border-radius: 3px; background: var(--color-surface-2); border: 1px solid var(--color-border); }
+.bit-view__key.is-net { background: var(--color-accent-soft); border-color: var(--color-accent); }
+.bit-view__key:not(:first-child) { margin-left: var(--space-3); }
+
+/* Week heatmap: runs per hour for 7 days (cron) */
+.week-heat { display: grid; grid-template-columns: auto repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; font-size: var(--text-xs); }
+.week-heat__hour { color: var(--color-muted); }
+.week-heat__day { padding-right: var(--space-2); color: var(--color-muted); white-space: nowrap; }
+.week-heat__cell { height: 16px; border-radius: 3px; background: var(--color-surface-2); }
+.week-heat__cell--1 { background: color-mix(in srgb, var(--color-accent) 30%, var(--color-surface-2)); }
+.week-heat__cell--2 { background: color-mix(in srgb, var(--color-accent) 50%, var(--color-surface-2)); }
+.week-heat__cell--3 { background: color-mix(in srgb, var(--color-accent) 75%, var(--color-surface-2)); }
+.week-heat__cell--4 { background: var(--color-accent); }
 .run-list { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding-left: var(--space-5); }
 
 /* Item list (files, pages): one row per item with actions on the right */

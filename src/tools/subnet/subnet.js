@@ -46,6 +46,20 @@
     return 'Public';
   }
 
+  /* The 32 bits of an IPv4 address as 4 octets of { bit, net }: net is true inside the prefix. */
+  function bitsV4(ip, prefix) {
+    var octets = [];
+    for (var o = 0; o < 4; o++) {
+      var bits = [];
+      for (var b = 0; b < 8; b++) {
+        var pos = o * 8 + b;
+        bits.push({ bit: (ip >>> (31 - pos)) & 1, net: pos < prefix });
+      }
+      octets.push({ value: (ip >>> (24 - o * 8)) & 255, bits: bits });
+    }
+    return octets;
+  }
+
   function calcV4(ip, prefix) {
     var mask = maskV4(prefix);
     var network = (ip & mask) >>> 0;
@@ -57,6 +71,7 @@
     return {
       version: 4,
       prefix: prefix,
+      bits: bitsV4(ip, prefix),
       rows: [
         { label: 'Address', value: v4(ip) },
         { label: 'Network', value: v4(network) + '/' + prefix },
@@ -222,7 +237,7 @@
     icon: 'network',
     description: 'Work out the network, hosts and mask of an IP range.',
     keywords: ['subnet', 'cidr', 'ip', 'ipv4', 'ipv6', 'netmask', 'wildcard', 'broadcast', 'network', 'prefix', 'subnetz', 'netzwerk', 'netzmaske'],
-    logic: { calculate: calculate, parseV6: parseV6, v6: v6 },
+    logic: { calculate: calculate, parseV6: parseV6, v6: v6, bitsV4: bitsV4 },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
@@ -230,6 +245,25 @@
       var results = h('div', { class: 'stack' });
       var input = ui.textField({ label: 'Address and prefix', value: state.input, placeholder: '192.168.1.10/24', onInput: function (v) { state.input = v; update(); } });
       var split = ui.textField({ label: 'Split into prefix (optional)', value: state.split, placeholder: '26', onInput: function (v) { state.split = v; update(); } });
+
+      /* The address in binary, network bits coloured: why /24 means "the first three numbers". */
+      function bitView(calc) {
+        var hostBits = 32 - calc.prefix;
+        return h('div', { class: 'bit-view', role: 'img', 'aria-label': calc.prefix + ' network bits, ' + hostBits + ' host bits' }, [
+          h('div', { class: 'bit-view__octets' }, calc.bits.map(function (octet) {
+            return h('div', { class: 'bit-view__octet' }, [
+              h('div', { class: 'bit-view__bits' }, octet.bits.map(function (b) {
+                return h('span', { class: 'bit-view__bit' + (b.net ? ' is-net' : '') }, String(b.bit));
+              })),
+              h('span', { class: 'bit-view__value' }, String(octet.value))
+            ]);
+          })),
+          h('div', { class: 'bit-view__legend' }, [
+            h('span', { class: 'bit-view__key is-net' }), 'Network: ' + calc.prefix + ' bits',
+            h('span', { class: 'bit-view__key' }), 'Host: ' + hostBits + (hostBits === 1 ? ' bit' : ' bits')
+          ])
+        ]);
+      }
 
       function update() {
         store.write('subnet.state', state);
@@ -242,6 +276,7 @@
           return;
         }
         if (!calc) return;
+        if (calc.bits) results.appendChild(bitView(calc));
         results.appendChild(ui.keyValue(calc.rows));
         var target = state.split.trim().replace(/^\//, '');
         if (!target) return;
