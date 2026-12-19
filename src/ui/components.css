@@ -267,9 +267,39 @@ a.btn { text-decoration: none; }
   tab-size: 4;
 }
 .textarea:focus { outline: none; }
+/* Code shows the characters typed: no ligatures turning <!-- or </ into arrows. */
+.textarea { font-variant-ligatures: none; }
 .textarea.is-dragover { background: var(--color-accent-soft); }
 .textarea.is-error { color: var(--color-danger); }
 .textarea--sm { min-height: 120px; }
+
+/* Code view: read-only output with syntax colours (Toolbox.ui.codeView, tokens from src/ui/highlight.js) */
+.code-view {
+  flex: 1;
+  min-height: 160px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  tab-size: 4;
+  white-space: pre;
+  font-variant-ligatures: none;
+}
+.code-view--wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-view:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.code-view:empty::before { content: attr(data-placeholder); color: var(--color-muted); }
+.code-view.is-error { color: var(--color-danger); white-space: pre-wrap; }
+.tok-key { color: var(--color-code-key); }
+.tok-str { color: var(--color-code-str); }
+.tok-num, .tok-lit { color: var(--color-code-num); }
+.tok-kw, .tok-tag { color: var(--color-code-kw); }
+.tok-kw { font-weight: 600; }
+.tok-fn, .tok-attr { color: var(--color-code-fn); }
+.tok-com { color: var(--color-muted); font-style: italic; }
+.tok-punct { color: var(--color-text-2); }
 @media (max-width: 760px) {
   .textarea { min-height: 280px; }
   .grid-table-wrap--flush { flex: none; max-height: 70vh; }
