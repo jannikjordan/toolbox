@@ -51,6 +51,11 @@
   --color-danger-bg: #fef2f2;
   --color-diff-add-strong: #a7f3d0;
   --color-diff-del-strong: #fecaca;
+  --color-code-key: #9a3412;
+  --color-code-str: #166534;
+  --color-code-num: #1d4ed8;
+  --color-code-kw: #7e22ce;
+  --color-code-fn: #0e7490;
 
   --shadow-sm: 0 1px 2px rgb(28 25 23 / 12%);
   --shadow-lg: 0 20px 50px rgb(28 25 23 / 22%);
@@ -83,6 +88,11 @@
   --color-danger-bg: #2c1515;
   --color-diff-add-strong: #14532d;
   --color-diff-del-strong: #7f1d1d;
+  --color-code-key: #fdba74;
+  --color-code-str: #86efac;
+  --color-code-num: #93c5fd;
+  --color-code-kw: #d8b4fe;
+  --color-code-fn: #67e8f9;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-lg: 0 20px 50px rgb(0 0 0 / 55%);
   --color-overlay: rgb(0 0 0 / 55%);

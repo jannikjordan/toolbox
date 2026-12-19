@@ -290,6 +290,9 @@
         example: function () { return EXAMPLES[opts.lang === 'xml' ? 'xml' : 'json']; },
         noWrap: true,
         controls: [lang.el, mode.el, indent.el, sort.el],
+        highlight: function (value, text) {
+          return global.Toolbox.highlight[(opts.lang === 'auto' ? detect(text) : opts.lang) === 'xml' ? 'xml' : 'json'](value);
+        },
         transform: function (text) {
           var kind = opts.lang === 'auto' ? detect(text) : opts.lang;
           try {

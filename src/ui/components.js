@@ -706,7 +706,8 @@
     function apply() {
       btn.setAttribute('aria-pressed', String(on));
       areas.forEach(function (area) {
-        if (on) area.removeAttribute('wrap');
+        if (area.tagName !== 'TEXTAREA') area.classList.toggle('code-view--wrap', on);
+        else if (on) area.removeAttribute('wrap');
         else area.setAttribute('wrap', 'off');
       });
     }
@@ -770,10 +771,34 @@
    * the input is empty, so a first-time visitor sees what the tool does without knowing what to paste.
    * Returns { input, output, update } so tools can add controls that re-run it.
    */
+  /*
+   * Read-only code with syntax colours: tokens from Toolbox.highlight (src/ui/highlight.js).
+   * Behaves like a read-only textarea for tools: .value reads and writes the text, and
+   * setTokens(tokens) shows coloured text. Focusable, so keyboard users can scroll and select it.
+   */
+  function codeView(opts) {
+    var el = h('pre', { class: 'code-view', tabindex: '0', role: 'textbox', 'aria-readonly': 'true', 'aria-multiline': 'true', 'aria-label': opts.ariaLabel || 'Output', 'data-placeholder': opts.placeholder || null });
+    function setTokens(tokens) {
+      el.textContent = '';
+      tokens.forEach(function (t) {
+        el.appendChild(t[0] ? h('span', { class: 'tok-' + t[0] }, t[1]) : document.createTextNode(t[1]));
+      });
+    }
+    Object.defineProperty(el, 'value', {
+      get: function () { return el.textContent; },
+      set: function (text) { el.textContent = text; }
+    });
+    el.setTokens = setTokens;
+    return el;
+  }
+
   function textIO(container, opts) {
     var inputId = nextId('in');
     var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, noWrap: opts.noWrap, onInput: update });
-    var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap, placeholder: opts.outputPlaceholder || 'The result appears here' });
+    var outputPlaceholder = opts.outputPlaceholder || 'The result appears here';
+    // highlight(value) gives coloured tokens for the output; without it the output is a plain textarea.
+    var output = opts.highlight ? codeView({ ariaLabel: 'Output', placeholder: outputPlaceholder })
+      : textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap, placeholder: outputPlaceholder });
     var exampleButton = opts.example ? exampleBtn(function () {
       input.value = typeof opts.example === 'function' ? opts.example() : opts.example;
       update();
@@ -791,7 +816,8 @@
 
     function update() {
       var result = opts.transform(input.value);
-      output.value = result.ok ? result.value : result.error;
+      if (opts.highlight && result.ok && result.value) output.setTokens(opts.highlight(result.value, input.value));
+      else output.value = result.ok ? result.value : result.error;
       output.classList.toggle('is-error', !result.ok);
       inPanel.setMeta(input.value.length + ' chars');
       if (exampleButton) exampleButton.hidden = input.value.length > 0;
@@ -808,7 +834,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, codeView: codeView, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);
