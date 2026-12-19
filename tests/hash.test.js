@@ -30,6 +30,8 @@ test('hash: checksum check finds the algorithm', async () => {
   assert.equal(hash.findMatch(out, 'BA7816BF 8F01CFEA 414140DE 5DAE2223 B00361A3 96177A9C B410FF61 F20015AD'), 'SHA-256');
   assert.equal(hash.findMatch(out, 'sha1:a9993e364706816aba3e25717850c26c9cd0d89d'), 'SHA-1');
   assert.equal(hash.findMatch(out, hash.hexToBase64(out.md5)), 'MD5');
+  assert.equal(hash.findMatch(out, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  ubuntu.iso'), 'SHA-256');
+  assert.equal(hash.findMatch(out, '0000  ubuntu.iso'), false);
   assert.equal(hash.findMatch(out, 'deadbeef'), false);
   assert.equal(hash.findMatch(out, ''), null);
 });

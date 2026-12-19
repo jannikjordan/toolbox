@@ -59,14 +59,19 @@
     return Promise.all(jobs).then(function () { return out; });
   }
 
-  /* Which algorithm produced expected, ignoring case, spaces and a "sha256:" style prefix. */
+  /*
+   * Which algorithm produced expected, ignoring case, spaces and a "sha256:" style prefix.
+   * Also takes a sha256sum line ("<hash>  file.iso"): the first word is tried on its own.
+   */
   function findMatch(hashes, expected) {
-    var want = String(expected).trim().toLowerCase().replace(/^[a-z0-9-]+:/, '').replace(/\s+/g, '');
-    if (!want) return null;
+    var text = String(expected).trim().toLowerCase().replace(/^[a-z0-9-]+:/, '');
+    var wants = [text.replace(/\s+/g, ''), text.split(/\s+/)[0].replace(/^\\/, '')].filter(Boolean);
+    if (!wants.length) return null;
     for (var i = 0; i < ALGORITHMS.length; i++) {
       var hex = hashes[ALGORITHMS[i].id];
       if (!hex) continue;
-      if (hex === want || hexToBase64(hex).toLowerCase() === want) return ALGORITHMS[i].label;
+      var b64 = hexToBase64(hex).toLowerCase();
+      if (wants.some(function (w) { return w === hex || w === b64; })) return ALGORITHMS[i].label;
     }
     return false;
   }
@@ -111,8 +116,8 @@
       } });
       var resultSlot = h('div', {});
       var status = h('p', { class: 'muted' });
-      var expected = ui.textField({ label: 'Expected checksum (optional)', placeholder: 'Paste the checksum from the download page', onInput: compare });
-      var verdict = h('p', { class: 'muted' });
+      var expected = ui.textField({ label: 'Check against (optional)', placeholder: 'Paste the checksum from the download page', onInput: draw });
+      var verdict = h('div', { class: 'toolbar' });
 
       function show(textValue, isError) {
         status.textContent = textValue;
@@ -124,11 +129,13 @@
         return opts.upper && !opts.base64 ? v.toUpperCase() : v;
       }
 
+      /* The matching algorithm's row lights up, so a check is answered where the hash is. */
       function draw() {
         resultSlot.textContent = '';
         if (!hashes) return;
+        var match = expected.value().trim() ? findMatch(hashes, expected.value()) : null;
         resultSlot.appendChild(ui.keyValue(ALGORITHMS.filter(function (a) { return hashes[a.id]; }).map(function (a) {
-          return { label: a.label, value: styled(hashes[a.id]) };
+          return { label: a.label, value: styled(hashes[a.id]), match: match === a.label };
         })));
         if (ALGORITHMS.some(function (a) { return hashes[a.id] === null; })) {
           resultSlot.appendChild(h('p', { class: 'muted is-error' }, 'SHA hashes need a secure page (https or a local file). This browser blocked Web Crypto here.'));
@@ -138,10 +145,10 @@
 
       function compare() {
         verdict.textContent = '';
-        verdict.className = 'muted';
         if (!hashes || !expected.value().trim()) return;
         var match = findMatch(hashes, expected.value());
-        verdict.appendChild(match ? ui.badge('Match: ' + match, 'success') : ui.badge('No match with any algorithm', 'danger'));
+        verdict.appendChild(match ? ui.badge('Match: ' + match + (source ? ', ' + source.name + ' is intact' : ''), 'success')
+          : ui.badge('No match with any algorithm. The file or text differs, or the checksum is for another file.', 'danger'));
       }
 
       function run(bytes) {
@@ -180,7 +187,7 @@
               ui.checkbox({ label: 'Uppercase', checked: opts.upper, onChange: setOpt('upper') }).el,
               ui.checkbox({ label: 'Base64 instead of hex', checked: opts.base64, onChange: setOpt('base64') }).el
             ]),
-            resultSlot, expected.el, verdict
+            expected.el, verdict, resultSlot
           ]
         }).el
       ]));

@@ -589,10 +589,10 @@
   }
 
   /* Label and value pairs, each value with its own Copy button. rows: [{ label, value }]. */
-  /* Label, value and Copy per row. opts.pre keeps line breaks in values (multi-line text). */
+  /* Label, value and Copy per row. row.match highlights the row. opts.pre keeps line breaks in values (multi-line text). */
   function keyValue(rows, opts) {
     return h('dl', { class: 'kv' + (opts && opts.pre ? ' kv--pre' : '') }, rows.map(function (row) {
-      return h('div', { class: 'kv__row' }, [
+      return h('div', { class: 'kv__row' + (row.match ? ' is-match' : '') }, [
         h('dt', { class: 'kv__label' }, row.label),
         h('dd', { class: 'kv__value' }, [h('code', {}, row.value), copyButton(function () { return row.value; }, { variant: 'ghost' })])
       ]);
