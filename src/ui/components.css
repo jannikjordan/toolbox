@@ -760,9 +760,18 @@ a.btn { text-decoration: none; }
 .mail-warnings li { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-warn-bg); color: var(--color-warn-text); font-size: var(--text-sm); }
 .mail-warnings .icon { flex: none; margin-top: 2px; }
 .hop-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-.hop { display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border-soft); }
+.hop { position: relative; display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border-soft); }
 .hop:last-child { border-bottom: 0; }
-.hop__num { display: grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--color-surface-2); font-size: var(--text-xs); font-weight: 600; }
+/* Timeline: a line through the numbered dots, from sender to recipient. */
+.hop::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--space-4) + 0.9em); width: 2px; background: var(--color-border); }
+.hop:first-child::before { top: 50%; }
+.hop:last-child::before { bottom: 50%; }
+.hop:only-child::before { display: none; }
+.hop__num { position: relative; display: grid; place-items: center; width: 1.8em; height: 1.8em; border: 2px solid var(--color-surface); border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent-text); font-size: var(--text-xs); font-weight: 600; }
+.hop__bar { display: block; width: 100%; height: 6px; margin-top: var(--space-1); }
+.hop__track { fill: var(--color-surface-2); }
+.hop__fill { fill: var(--color-accent); }
+.hop__bar.is-slow .hop__fill { fill: var(--color-warn-text); }
 .hop__main { min-width: 0; overflow-wrap: anywhere; }
 
 /* Tools that need internet (registered with online: [...]) */
