@@ -758,6 +758,38 @@
     return h('table', { class: 'month-cal' }, [h('caption', { class: 'month-cal__title' }, opts.title), h('thead', {}, head), h('tbody', {}, rows)]);
   }
 
+  /*
+   * Large view in a native modal dialog (Esc and the close button close it). show(title, body, nav)
+   * replaces the content; nav is an optional list of extra header buttons.
+   */
+  function lightbox() {
+    var title = h('span', { class: 'lightbox__title' });
+    var tools = h('span', { class: 'lightbox__tools' });
+    var body = h('div', { class: 'lightbox__body' });
+    var dialog = h('dialog', { class: 'lightbox', 'aria-label': 'Large view' }, [
+      h('div', { class: 'lightbox__header' }, [title, tools,
+        iconButton({ label: 'Close', icon: 'x', onClick: function () { dialog.close(); } })]),
+      body
+    ]);
+    /* A click on the dark backdrop lands on the dialog itself. */
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+    document.body.appendChild(dialog);
+    return {
+      el: dialog,
+      body: body,
+      show: function (text, content, nav) {
+        title.textContent = text;
+        tools.textContent = '';
+        (nav || []).forEach(function (b) { tools.appendChild(b); });
+        body.textContent = '';
+        body.appendChild(content);
+        if (!dialog.open) dialog.showModal();
+      },
+      isOpen: function () { return dialog.open; },
+      destroy: function () { if (dialog.open) dialog.close(); dialog.remove(); }
+    };
+  }
+
   function toolbar(children) {
     return h('div', { class: 'toolbar' }, children);
   }
@@ -923,7 +955,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, codeView: codeView, jsonTree: jsonTree, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, monthCalendar: monthCalendar, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, codeView: codeView, jsonTree: jsonTree, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, monthCalendar: monthCalendar, lightbox: lightbox, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, meter: meter, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

@@ -212,6 +212,50 @@
         return holder;
       }
 
+      /* Large view of the page at position i, sharp on high density screens. Arrow keys step through pages. */
+      var lightbox = ui.lightbox();
+      var zoomAt = -1;
+      var zoomTicket = 0;
+      function zoom(i) {
+        if (i < 0 || i >= pages.length) return;
+        zoomAt = i;
+        var p = pages[i];
+        var f = fileOf(p);
+        var ticket = ++zoomTicket;
+        var label = (files.length > 1 ? f.name + ', page ' : 'Page ') + (p.index + 1) + ' (' + (i + 1) + ' of ' + pages.length + ')';
+        var nav = [
+          iconBtn('Previous page', 'arrow-left', function () { zoom(zoomAt - 1); }),
+          iconBtn('Next page', 'arrow-right', function () { zoom(zoomAt + 1); })
+        ];
+        nav[0].disabled = i === 0;
+        nav[1].disabled = i === pages.length - 1;
+        lightbox.show(label, h('p', { class: 'muted' }, f.view ? 'Rendering ...' : 'No preview for this file.'), nav);
+        if (!f.view) return;
+        var box = lightbox.body.getBoundingClientRect();
+        var dpr = global.devicePixelRatio || 1;
+        var rotation = shownRotation(p);
+        f.view.then(function (view) {
+          if (!view) throw new Error('no preview');
+          return view.getPage(p.index + 1);
+        }).then(function (page) {
+          var base = page.getViewport({ scale: 1, rotation: rotation });
+          var scale = Math.min((Math.max(200, box.width) - 40) / base.width, (Math.max(200, box.height) - 40) / base.height);
+          var viewport = page.getViewport({ scale: scale * dpr, rotation: rotation });
+          var canvas = h('canvas', { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height), 'aria-label': label, role: 'img' });
+          return page.render({ canvas: canvas, canvasContext: canvas.getContext('2d'), viewport: viewport }).promise.then(function () {
+            if (ticket !== zoomTicket || !lightbox.isOpen()) return;
+            lightbox.body.textContent = '';
+            lightbox.body.appendChild(canvas);
+          });
+        }).catch(function () {
+          if (ticket === zoomTicket) lightbox.body.textContent = 'No preview for this page.';
+        });
+      }
+      lightbox.el.addEventListener('keydown', function (event) {
+        if (event.key === 'ArrowLeft') { event.preventDefault(); zoom(zoomAt - 1); }
+        if (event.key === 'ArrowRight') { event.preventDefault(); zoom(zoomAt + 1); }
+      });
+
       function openView(entry, bytes) {
         entry.view = ui.openPdf(bytes).catch(function () { return null; });
       }
@@ -272,7 +316,8 @@
             moveTo(from, to > from ? to - 1 : to);
           }
         }, [
-          thumb,
+          h('div', { class: 'page-card__frame' }, [thumb, h('span', { class: 'page-card__zoom' },
+            iconBtn('Show ' + name + ' large', 'zoom-in', function () { zoom(i); }))]),
           h('div', { class: 'page-card__meta' }, [
             h('span', { class: 'muted', title: 'Position in the output' }, String(i + 1)),
             check.el
@@ -430,9 +475,16 @@
       actions.hidden = true;
 
       var filePanel = ui.panel({ title: 'Files', padded: true, body: [zone.el, fileList, actions, msg] });
+      var addInput = h('input', { type: 'file', class: 'visually-hidden', accept: 'application/pdf,.pdf', multiple: true, tabindex: '-1', 'aria-hidden': 'true' });
+      addInput.addEventListener('change', function () {
+        Array.prototype.forEach.call(addInput.files || [], addFile);
+        addInput.value = '';
+      });
       var pagePanel = ui.panel({
         title: 'Pages', padded: true, body: [emptyPages, pageGrid],
         actions: ui.toolbar([
+          addInput,
+          ui.button({ label: 'Add PDF', icon: 'plus', variant: 'ghost', size: 'sm', onClick: function () { addInput.click(); } }),
           ui.button({ label: 'All', variant: 'ghost', size: 'sm', onClick: function () { setAll(true); } }),
           ui.button({ label: 'None', variant: 'ghost', size: 'sm', onClick: function () { setAll(false); } }),
           ui.button({ label: 'Rotate all', icon: 'rotate-cw', variant: 'ghost', size: 'sm', onClick: function () {
@@ -446,6 +498,7 @@
       return function () {
         alive = false;
         files.forEach(closeView);
+        lightbox.destroy();
         zone.destroy();
       };
     }
