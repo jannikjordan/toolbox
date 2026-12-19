@@ -873,3 +873,6 @@ a.btn { text-decoration: none; }
 .page-card:hover .page-card__zoom, .page-card__zoom:focus-within { opacity: 1; }
 @media (hover: none) { .page-card__zoom { opacity: 1; } }
 .page-card__frame > .page-card__thumb { width: 100%; }
+/* Line marks in a code view: removed and changed lines (line tools) */
+.tok-line-del { color: var(--color-danger); text-decoration: line-through; background: var(--color-danger-bg); }
+.tok-line-trim { color: var(--color-warn-text); background: var(--color-warn-bg); text-decoration: underline dotted; }

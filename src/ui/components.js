@@ -946,7 +946,8 @@
     }
 
     if (opts.controls) container.appendChild(toolbar(opts.controls));
-    container.appendChild(grid([inPanel.el, outPanel.el]));
+    // between: an extra panel shown between input and output (three columns).
+    container.appendChild(opts.between ? h('div', { class: 'grid-3' }, [inPanel.el, opts.between, outPanel.el]) : grid([inPanel.el, outPanel.el]));
     if (opts.footer) container.appendChild(toolbar(opts.footer));
     update();
     return { input: input, output: output, update: update };
