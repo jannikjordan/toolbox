@@ -185,3 +185,16 @@ test('password: rough time to guess', () => {
   assert.match(crackTime(64), /years/);
   assert.equal(crackTime(140), 'longer than the universe is old');
 });
+
+test('uuid: anatomy marks time, version and variant', () => {
+  const u = Toolbox.get('uuid').logic;
+  const v7 = u.inspect('01890a5d-ac96-774b-bcce-b302099a8057');
+  const runs = u.anatomy(v7);
+  assert.equal(runs.map((r) => r[1]).join(''), v7.canonical);
+  assert.deepEqual(runs.slice(0, 5), [['time', '01890a5d'], ['sep', '-'], ['time', 'ac96'], ['sep', '-'], ['version', '7']]);
+  assert.ok(runs.some((r) => r[0] === 'variant' && r[1] === 'b'));
+  const v4 = u.anatomy(u.inspect('f47ac10b-58cc-4372-a567-0e02b2c3d479'));
+  assert.ok(!v4.some((r) => r[0] === 'time'));
+  const v1 = u.anatomy(u.inspect('c232ab00-9414-11ec-b3c8-9f6bdeced846'));
+  assert.deepEqual(v1[v1.length - 1], ['node', '9f6bdeced846']);
+});
