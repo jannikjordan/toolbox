@@ -157,3 +157,54 @@ test('passphrase generator', () => {
   const values = [0xFFFFFFFF, 7];
   assert.equal(randomIndex(10, (arr) => { arr[0] = values.shift(); }), 7);
 });
+
+test('case converter shows every case at once', () => {
+  const all = logic('case').convertAll('max retries');
+  assert.equal(all.length, 8);
+  assert.deepEqual(all.find((r) => r.value === 'kebab'), { value: 'kebab', label: 'kebab-case', text: 'max-retries' });
+});
+
+test('base64 decode shows files instead of text', () => {
+  const { decodeBase64, dataUrl, base64Encode } = logic('encode');
+  const png = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0]).toString('base64');
+  assert.equal(decodeBase64(png).file.ext, 'png');
+  assert.equal(decodeBase64('data:image/png;base64,' + png).file.ext, 'png');
+  assert.equal(decodeBase64(Buffer.from('%PDF-1.7').toString('base64')).file.ext, 'pdf');
+  assert.equal(decodeBase64(Buffer.from([0xC3, 0x28, 0xFF]).toString('base64')).file.ext, 'bin');
+  assert.deepEqual(decodeBase64(base64Encode('Grüße')), { text: 'Grüße' });
+  const svg = decodeBase64(base64Encode('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>'));
+  assert.equal(svg.file.ext, 'svg');
+  assert.ok(svg.text.startsWith('<?xml'));
+  assert.equal(dataUrl('image/png', new Uint8Array([1, 2, 3])), 'data:image/png;base64,AQID');
+});
+
+test('password: rough time to guess', () => {
+  const { crackTime } = logic('password');
+  assert.equal(crackTime(20), 'less than a second');
+  assert.equal(crackTime(40), '55 seconds');
+  assert.match(crackTime(64), /years/);
+  assert.equal(crackTime(140), 'longer than the universe is old');
+});
+
+test('uuid: anatomy marks time, version and variant', () => {
+  const u = Toolbox.get('uuid').logic;
+  const v7 = u.inspect('01890a5d-ac96-774b-bcce-b302099a8057');
+  const runs = u.anatomy(v7);
+  assert.equal(runs.map((r) => r[1]).join(''), v7.canonical);
+  assert.deepEqual(runs.slice(0, 5), [['time', '01890a5d'], ['sep', '-'], ['time', 'ac96'], ['sep', '-'], ['version', '7']]);
+  assert.ok(runs.some((r) => r[0] === 'variant' && r[1] === 'b'));
+  const v4 = u.anatomy(u.inspect('f47ac10b-58cc-4372-a567-0e02b2c3d479'));
+  assert.ok(!v4.some((r) => r[0] === 'time'));
+  const v1 = u.anatomy(u.inspect('c232ab00-9414-11ec-b3c8-9f6bdeced846'));
+  assert.deepEqual(v1[v1.length - 1], ['node', '9f6bdeced846']);
+});
+
+test('lines: changes marks empty, duplicate and trimmed lines', () => {
+  const l = Toolbox.get('lines').logic;
+  const opts = { trim: true, removeEmpty: true, unique: true };
+  const c = l.changes('  banana\napple\n\napple\nApple', opts);
+  assert.deepEqual(c.lines.map((x) => x.status), ['trimmed', 'kept', 'empty', 'duplicate', 'kept']);
+  assert.equal(l.changeSummary(c), '2 removed, 1 trimmed');
+  assert.equal(l.changes('a\nA', Object.assign({ ignoreCase: true }, opts)).removed.duplicate, 1);
+  assert.equal(l.changeSummary(l.changes('a\nb', opts)), 'Nothing removed');
+});

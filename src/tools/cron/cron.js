@@ -96,6 +96,34 @@
     return !!(dom || dow);
   }
 
+  /*
+   * Runs per hour for the 7 days starting with from's day: [{ date, hours: [24 counts] }].
+   * Counts come straight from the parsed fields, so even "every minute" stays cheap.
+   */
+  function weekGrid(expr, from) {
+    var spec = parse(expr);
+    var perHour = 0;
+    for (var m = 0; m < 60; m++) if (spec.minute.values[m]) perHour++;
+    var days = [];
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+      var on = spec.month.values[d.getMonth() + 1] && dayMatches(spec, d);
+      var hours = [];
+      for (var hr = 0; hr < 24; hr++) hours.push(on && spec.hour.values[hr] ? perHour : 0);
+      days.push({ date: d, hours: hours });
+    }
+    return days;
+  }
+
+  /* 0 none, 1 once, 2 a few, 3 many, 4 (nearly) every minute: the shade of a heatmap cell. */
+  function heatLevel(count) {
+    if (!count) return 0;
+    if (count === 1) return 1;
+    if (count <= 6) return 2;
+    if (count <= 30) return 3;
+    return 4;
+  }
+
   /* The next count run times after from (a Date), in the browser's local time. */
   function nextRuns(expr, from, count) {
     var spec = parse(expr);
@@ -154,7 +182,7 @@
     icon: 'calendar',
     description: 'Read a cron schedule in plain words, or build a new one.',
     keywords: ['cron', 'crontab', 'schedule', 'job', 'timer', 'next run', 'quartz', 'planner', 'zeitplan', 'aufgabenplanung'],
-    logic: { parse: parse, nextRuns: nextRuns, describe: describe, formatRun: formatRun, normalize: normalize },
+    logic: { parse: parse, nextRuns: nextRuns, weekGrid: weekGrid, heatLevel: heatLevel, describe: describe, formatRun: formatRun, normalize: normalize },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
@@ -163,7 +191,27 @@
       var error = h('p', { class: 'muted is-error', hidden: true });
       var runs = h('ol', { class: 'run-list' });
       var zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
-      var runsPanel = ui.panel({ title: 'Next 10 runs', meta: '', padded: true, body: runs });
+      var week = h('div', { class: 'week-heat-slot' });
+      var runsPanel = ui.panel({ title: 'Next runs', meta: '', padded: true, body: [week, h('h3', { class: 'section-title' }, 'Next 10'), runs] });
+      var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+      /* The next 7 days as a day x hour grid, shaded by runs per hour: the rhythm at a glance. */
+      function drawWeek(value) {
+        week.textContent = '';
+        var grid = h('div', { class: 'week-heat', role: 'img', 'aria-label': 'Runs per hour for the next 7 days' });
+        grid.appendChild(h('span', {}));
+        for (var hr = 0; hr < 24; hr++) grid.appendChild(h('span', { class: 'week-heat__hour' }, hr % 6 === 0 ? String(hr) : ''));
+        weekGrid(value, new Date()).forEach(function (day, i) {
+          grid.appendChild(h('span', { class: 'week-heat__day' }, i === 0 ? 'Today' : DAY_NAMES[day.date.getDay()] + ' ' + day.date.getDate()));
+          day.hours.forEach(function (count, hour) {
+            grid.appendChild(h('span', {
+              class: 'week-heat__cell week-heat__cell--' + heatLevel(count),
+              title: DAY_NAMES[day.date.getDay()] + ' ' + pad(hour) + ':00, ' + (count ? count + (count === 1 ? ' run' : ' runs') : 'no runs')
+            }));
+          });
+        });
+        week.appendChild(grid);
+      }
 
       var fieldInputs = FIELDS.map(function (field) {
         var f = ui.textField({ label: field.label, onInput: fromFields });
@@ -175,6 +223,7 @@
         store.write('cron.expr', value);
         error.hidden = true;
         runs.textContent = '';
+        week.textContent = '';
         runsPanel.setMeta('');
         try {
           summary.textContent = describe(value);
@@ -185,6 +234,7 @@
           return;
         }
         try {
+          drawWeek(value);
           var list = nextRuns(value, new Date(), 10);
           list.forEach(function (d) { runs.appendChild(h('li', {}, h('code', {}, formatRun(d)))); });
           if (!list.length) runs.appendChild(h('li', { class: 'muted' }, 'No run in the next 5 years.'));

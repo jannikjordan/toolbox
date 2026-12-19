@@ -69,6 +69,34 @@
     return info;
   }
 
+  /*
+   * Split a canonical UUID into runs of [part, text] so each part can be coloured.
+   * Parts: time, version, variant, node (v1 MAC), random, sep (hyphen). Joined, the texts give the input back.
+   */
+  function anatomy(info) {
+    var c = info.canonical;
+    var timed = !info.special && info.variant === 'RFC 9562' && (info.version === 1 || info.version === 6 || info.version === 7);
+    function partAt(i) {
+      if (c[i] === '-') return 'sep';
+      if (info.special) return 'random';
+      if (i === 14) return 'version';
+      if (i === 19) return 'variant';
+      if (timed && (i < 13 || (info.version !== 7 && i < 18))) return 'time';
+      if (info.version === 1 && i >= 24) return 'node';
+      return 'random';
+    }
+    var runs = [];
+    for (var i = 0; i < c.length; i++) {
+      var part = partAt(i);
+      var last = runs[runs.length - 1];
+      if (last && last[0] === part) last[1] += c[i];
+      else runs.push([part, c[i]]);
+    }
+    return runs;
+  }
+
+  var PART_NAMES = { time: 'Time', version: 'Version', variant: 'Variant', node: 'Device (MAC)', random: 'Random' };
+
   var VERSION_NAMES = { 1: 'time and MAC', 3: 'MD5 name', 4: 'random', 5: 'SHA-1 name', 6: 'reordered time', 7: 'Unix time and random', 8: 'custom' };
 
   global.Toolbox.register({
@@ -79,7 +107,7 @@
     icon: 'fingerprint-pattern',
     description: 'Create unique IDs (UUID or GUID), or check one.',
     keywords: ['uuid', 'guid', 'v4', 'v7', 'unique id', 'identifier', 'random', 'generator', 'newid', 'eindeutige id'],
-    logic: { v4: v4, v7: v7, style: style, inspect: inspect },
+    logic: { v4: v4, v7: v7, style: style, inspect: inspect, anatomy: anatomy },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
@@ -97,6 +125,7 @@
             ui.copyButton(function () { return value; }, { variant: 'secondary' })
           ]));
         });
+        if (checkPanel) inspectInput(check.value());
       }
 
       function onChange(key) {
@@ -110,22 +139,33 @@
       var count = ui.slider({ label: 'How many', min: 1, max: 50, value: opts.count, onInput: onChange('count') });
 
       var check = ui.textField({ label: 'Check a UUID', placeholder: 'Paste any UUID or GUID', onInput: inspectInput });
-      var checkOut = h('div', {});
+      var checkOut = h('div', { class: 'stack' });
 
+      /* An empty Check field explains the first generated UUID, so the breakdown is visible right away. */
       function inspectInput(text) {
         checkOut.textContent = '';
-        if (!text.trim()) return;
-        var info = inspect(text);
+        var own = text.trim() !== '';
+        checkPanel.setMeta(own ? '' : 'Showing the first UUID above');
+        var info = inspect(own ? text : values[0] || '');
+        if (!info && !own) return;
         if (!info) {
           checkOut.appendChild(h('p', { class: 'muted is-error' }, 'Not a UUID: expected 32 hex digits, optionally with hyphens or braces.'));
           return;
         }
         var rows = [
-          { label: 'Canonical', value: info.canonical },
           { label: 'Version', value: info.special ? info.special + ' UUID' : info.version + (VERSION_NAMES[info.version] ? ' (' + VERSION_NAMES[info.version] + ')' : '') },
           { label: 'Variant', value: info.variant }
         ];
         if (info.time) rows.push({ label: 'Created', value: info.time.toISOString() });
+        var runs = anatomy(info);
+        var used = {};
+        checkOut.appendChild(h('code', { class: 'uuid-parts', 'aria-label': 'Parts of the UUID' }, runs.map(function (r) {
+          used[r[0]] = true;
+          return h('span', { class: 'uuid-part uuid-part--' + r[0] }, r[1]);
+        })));
+        checkOut.appendChild(h('div', { class: 'uuid-legend' }, Object.keys(PART_NAMES).filter(function (k) { return used[k]; }).map(function (k) {
+          return h('span', { class: 'uuid-legend__item uuid-part--' + k }, PART_NAMES[k]);
+        })));
         checkOut.appendChild(ui.keyValue(rows));
       }
 
@@ -136,18 +176,18 @@
           ui.copyButton(function () { return values.join('\n'); }, { label: 'Copy all', variant: 'secondary' })
         ])]
       }).el);
-      container.appendChild(ui.panel({
-        padded: true,
-        body: ui.grid([
-          ui.stack([h('div', { class: 'field' }, [h('span', { class: 'field__label' }, 'Version'), version.el]), count.el]),
-          ui.stack([
-            ui.checkbox({ label: 'Uppercase', checked: opts.upper, onChange: onChange('upper') }).el,
-            ui.checkbox({ label: 'Hyphens', checked: opts.hyphens, onChange: onChange('hyphens') }).el,
-            ui.checkbox({ label: 'Braces { } (Windows, SQL Server style)', checked: opts.braces, onChange: onChange('braces') }).el
-          ])
-        ])
-      }).el);
-      container.appendChild(ui.panel({ title: 'Check', padded: true, body: [check.el, checkOut] }).el);
+      var optionsPanel = ui.panel({
+        title: 'Options', padded: true,
+        body: [
+          h('div', { class: 'field' }, [h('span', { class: 'field__label' }, 'Version'), version.el]),
+          count.el,
+          ui.checkbox({ label: 'Uppercase', checked: opts.upper, onChange: onChange('upper') }).el,
+          ui.checkbox({ label: 'Hyphens', checked: opts.hyphens, onChange: onChange('hyphens') }).el,
+          ui.checkbox({ label: 'Braces { } (Windows, SQL Server style)', checked: opts.braces, onChange: onChange('braces') }).el
+        ]
+      });
+      var checkPanel = ui.panel({ title: 'Check', padded: true, body: [check.el, checkOut] });
+      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [optionsPanel.el, checkPanel.el]));
       run();
     }
   });

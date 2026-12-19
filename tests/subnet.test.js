@@ -52,3 +52,12 @@ test('subnet: bad input', () => {
   assert.throws(() => calculate('zz::1/64'), /not a valid IPv6/);
   assert.equal(calculate('  '), null);
 });
+
+test('subnet: IPv4 bits split into network and host', () => {
+  const { calculate } = require('./load').Toolbox.get('subnet').logic;
+  const bits = calculate('192.168.1.10/26').bits;
+  assert.deepEqual(bits.map((o) => o.value), [192, 168, 1, 10]);
+  assert.equal(bits[0].bits.map((b) => b.bit).join(''), '11000000');
+  assert.equal(bits.flatMap((o) => o.bits).filter((b) => b.net).length, 26);
+  assert.equal(calculate('2001:db8::/48').bits, undefined);
+});

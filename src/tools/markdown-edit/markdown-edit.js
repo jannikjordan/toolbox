@@ -1130,7 +1130,7 @@
       var state = { mode: store.read('markdown-edit.mode', 'markdown'), text: store.read('markdown-edit.text', SAMPLE) };
       var timer = null;
 
-      var source = ui.textarea({ noWrap: false, ariaLabel: 'Markdown', value: state.text, onInput: function () {
+      var source = ui.textarea({ noWrap: false, ariaLabel: 'Markdown', onFileText: function (text) { loadText(text); }, value: state.text, onInput: function () {
         state.text = source.value;
         later(function () { save(); preview(); });
       } });

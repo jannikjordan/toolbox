@@ -32,6 +32,11 @@
     return text.split('\n').map(fn).join('\n');
   }
 
+  /* Every case for text, in the order the tool lists them: [{ value, label, text }]. */
+  function convertAll(text) {
+    return OPTIONS.map(function (o) { return { value: o.value, label: o.label, text: convert(text, o.value) }; });
+  }
+
   var OPTIONS = [
     { value: 'upper', label: 'UPPER' },
     { value: 'lower', label: 'lower' },
@@ -50,27 +55,36 @@
     icon: 'case-sensitive',
     description: 'Change text to UPPER, lower, Title case and more.',
     keywords: ['case converter', 'upper', 'lower', 'uppercase', 'lowercase', 'camel', 'snake', 'kebab', 'capital letters', 'small letters', 'großbuchstaben', 'kleinbuchstaben', 'schreibweise'],
-    logic: { convert: convert, words: words },
+    logic: { convert: convert, convertAll: convertAll, words: words },
     render: function (container, ui) {
-      var mode = global.Toolbox.storage ? global.Toolbox.storage.read('case.mode', 'upper') : 'upper';
-      var io;
-      var picker = ui.segmented({
-        label: 'Target case',
-        options: OPTIONS,
-        value: mode,
-        onChange: function (value) {
-          mode = value;
-          global.Toolbox.storage.write('case.mode', value);
-          io.update();
-        }
+      var h = ui.h;
+      var EXAMPLE = 'the quick brown fox jumps over the lazy dog';
+      var inputId = 'case-input';
+      var input = ui.textarea({ id: inputId, placeholder: 'Type or paste text', onInput: update });
+      var example = ui.exampleButton(function () { input.value = EXAMPLE; update(); input.focus(); });
+      var list = h('div', { class: 'stack' });
+      var inPanel = ui.panel({
+        title: 'Input', labelFor: inputId, fill: true, body: input,
+        actions: [example, ui.button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })]
       });
-      io = ui.textIO(container, {
-        placeholder: 'Type or paste text',
-        example: 'the quick brown fox jumps over the lazy dog',
-        controls: [picker.el],
-        transform: function (text) { return { ok: true, value: convert(text, mode) }; }
-      });
-      io.input.focus();
+      var outPanel = ui.panel({ title: 'Every case', body: list });
+
+      /* All cases at once, so nobody has to pick a mode first. Empty input shows the example, dimmed. */
+      function update() {
+        var text = input.value;
+        var sample = !text;
+        list.textContent = '';
+        var kv = ui.keyValue(convertAll(sample ? EXAMPLE : text).map(function (r) { return { label: r.label, value: r.text }; }), { pre: true });
+        kv.classList.toggle('is-sample', sample);
+        list.appendChild(kv);
+        example.hidden = !sample;
+        inPanel.setMeta(text.length + ' chars');
+        outPanel.setMeta(sample ? 'Example, type on the left' : '');
+      }
+
+      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [inPanel.el, outPanel.el]));
+      update();
+      input.focus();
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

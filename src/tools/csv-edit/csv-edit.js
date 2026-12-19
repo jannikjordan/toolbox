@@ -30,7 +30,35 @@
     var result = papa().parse(text.replace(/^﻿/, ''), { delimiter: DELIMITERS[delimiter || 'auto'] || '', skipEmptyLines: 'greedy' });
     var bad = result.errors.filter(function (e) { return e.type === 'Quotes'; })[0];
     if (bad) throw new Error('Unclosed quote in row ' + (bad.row + 1));
-    return { rows: normalize(result.data), delimiter: result.meta.delimiter || ',' };
+    var data = result.data;
+    var cols = data.reduce(function (n, row) { return Math.max(n, row.length); }, 0);
+    /* Rows with fewer fields than the widest row are padded; list them so the user can check. */
+    var short = [];
+    data.forEach(function (row, i) { if (row.length < cols) short.push(i); });
+    return { rows: normalize(data), delimiter: result.meta.delimiter || ',', short: short };
+  }
+
+  /* Rough type of each column for a tag above it: number, date, yes/no, text or empty. */
+  function columnTypes(rows, header) {
+    var body = header ? rows.slice(1) : rows;
+    var cols = rows.reduce(function (n, row) { return Math.max(n, row.length); }, 0);
+    var dateRe = /^(\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?|\d{1,2}\.\d{1,2}\.\d{2,4}|\d{1,2}\/\d{1,2}\/\d{4})$/;
+    var boolRe = /^(true|false|yes|no|ja|nein|0|1|x)$/i;
+    var out = [];
+    for (var c = 0; c < cols; c++) {
+      var values = body.map(function (row) { return (row[c] || '').trim(); }).filter(Boolean);
+      var type = 'text';
+      if (!values.length) type = 'empty';
+      else if (sql.columnKind(values).type !== 'text') type = 'number';
+      else if (values.every(function (v) { return dateRe.test(v); })) type = 'date';
+      if (type === 'number' || type === 'text') {
+        var flags = values.map(function (v) { return v.toLowerCase(); });
+        var distinct = flags.filter(function (v, i) { return flags.indexOf(v) === i; });
+        if (distinct.length <= 2 && values.every(function (v) { return boolRe.test(v); }) && (type === 'text' || distinct.every(function (v) { return v === '0' || v === '1'; })) && values.length > 1) type = 'yes/no';
+      }
+      out.push(type);
+    }
+    return out;
   }
 
   /* CRLF and an optional BOM, because Excel on Windows expects both to read umlauts. */
@@ -192,15 +220,15 @@
     icon: 'sheet',
     description: 'Edit a CSV file as a table, or turn it into SQL.',
     keywords: ['csv', 'table', 'excel', 'spreadsheet', 'semicolon', 'edit', 'tsv', 'tabelle', 'bearbeiten', 'csv to sql', 'sql', 'insert', 'values', 'import', 'tsql', 'temp table', 'union'],
-    logic: { parse: parse, toCsv: toCsv, sortRows: sortRows, normalize: normalize, toSql: sql.toSql, columnKind: sql.columnKind },
+    logic: { parse: parse, toCsv: toCsv, sortRows: sortRows, normalize: normalize, toSql: sql.toSql, columnKind: sql.columnKind, columnTypes: columnTypes },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
       var prefs = store.read('csv-edit.prefs', { delimiter: 'auto', header: true, bom: true });
-      var state = { rows: [], delimiter: ',', fileName: 'table.csv', sortCol: -1, sortDir: 'asc' };
+      var state = { rows: [], delimiter: ',', fileName: 'table.csv', sortCol: -1, sortDir: 'asc', types: [], short: [] };
       var timers = { source: null, table: null };
       var message = h('p', { class: 'muted', role: 'status' });
-      var source = ui.textarea({ placeholder: 'Paste or type CSV, or open a file', noWrap: true, ariaLabel: 'CSV source', onInput: function () {
+      var source = ui.textarea({ placeholder: 'Paste or type CSV, drop or open a file', noWrap: true, ariaLabel: 'CSV source', onFileText: function (text, file) { openText(text, file); }, onInput: function () {
         clearTimeout(timers.source);
         timers.source = setTimeout(readSource, 150);
       } });
@@ -209,6 +237,8 @@
         header: prefs.header,
         maxRows: MAX_RENDER_ROWS,
         flush: true,
+        columnTag: function (c) { return state.types[c] || ''; },
+        rowFlag: function (r) { return state.short.indexOf(r) >= 0 ? 'This row had fewer fields than the others; empty cells were added.' : ''; },
         onChange: function () {
           updateMeta();
           clearTimeout(timers.table);
@@ -247,6 +277,8 @@
         var copy = rows.slice();
         state.rows.length = 0;
         Array.prototype.push.apply(state.rows, copy);
+        if (!fromSource) state.short = [];
+        state.types = columnTypes(state.rows, prefs.header);
         grid.render();
         empty.hidden = view === 'sql' || state.rows.length > 0;
         grid.el.hidden = view === 'sql' || !state.rows.length;
@@ -267,6 +299,7 @@
           var result = parse(source.value, prefs.delimiter);
           state.delimiter = result.delimiter;
           state.sortCol = -1;
+          state.short = result.short;
           setRows(result.rows, true);
         } catch (e) {
           message.textContent = e.message;
@@ -281,6 +314,10 @@
         if (state.rows.length > MAX_RENDER_ROWS) note += '. Showing the first ' + MAX_RENDER_ROWS + ' rows; saving keeps all of them';
         message.textContent = state.rows.length ? note : 'No data yet.';
         message.classList.remove('is-error');
+        message.classList.toggle('is-warn', state.short.length > 0);
+        if (state.short.length) {
+          message.textContent += '. ' + shortNote();
+        }
         updateSql();
       }
 
@@ -297,6 +334,13 @@
           sqlBox.value = e.message;
           sqlBox.classList.add('is-error');
         }
+      }
+
+      /* Rows are counted like the row numbers in the table (data rows from 1, the header is "Head"). */
+      function shortNote() {
+        var names = state.short.slice(0, 5).map(function (r) { return prefs.header ? (r === 0 ? 'Head' : String(r)) : String(r + 1); });
+        var more = state.short.length > 5 ? ' and ' + (state.short.length - 5) + ' more' : '';
+        return (state.short.length === 1 ? 'Row ' : 'Rows ') + names.join(', ') + more + (state.short.length === 1 ? ' has' : ' have') + ' too few fields';
       }
 
       function columnCount() { return state.rows.length ? state.rows[0].length : 0; }
@@ -347,15 +391,17 @@
       } });
       var bom = ui.checkbox({ label: 'Excel friendly (BOM)', checked: prefs.bom, onChange: function (value) { prefs.bom = value; savePrefs(); } });
 
+      function openText(text, file) {
+        state.fileName = file.name.replace(/\.(tsv|txt)$/i, '.csv');
+        source.value = text;
+        readSource();
+      }
+
       var sourcePanel = ui.panel({
         title: 'CSV source',
         fill: true,
         actions: ui.toolbar([
-          ui.fileButton({ label: 'Open file', accept: '.csv,.tsv,.txt,text/csv', size: 'sm', onText: function (text, file) {
-            state.fileName = file.name.replace(/\.(tsv|txt)$/i, '.csv');
-            source.value = text;
-            readSource();
-          } }),
+          ui.fileButton({ label: 'Open file', accept: '.csv,.tsv,.txt,text/csv', size: 'sm', onText: openText }),
           ui.button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { source.value = ''; readSource(); source.focus(); } })
         ]),
         body: source

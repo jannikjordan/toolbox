@@ -207,6 +207,12 @@
     };
   }
 
+  /* Part (0 to 1) of the whole delivery time one hop took; clock skew and unknown times count as 0. */
+  function delayShare(delay, total) {
+    if (delay === null || !(total > 0) || delay <= 0) return 0;
+    return Math.min(1, delay / total);
+  }
+
   /* shop.example and mail.shop.example count as one sender (simple check, no public suffix list). */
   function sameOrg(a, b) {
     var base = function (d) { return d.split('.').slice(-2).join('.'); };
@@ -228,7 +234,7 @@
     icon: 'mail-search',
     description: 'Check email headers: sender, SPF, DKIM, DMARC and the server route.',
     keywords: ['email', 'mail', 'header', 'headers', 'spf', 'dkim', 'dmarc', 'received', 'phishing', 'spam', 'eml', 'delay', 'e-mail', 'kopfzeilen'],
-    logic: { parseHeaders: parseHeaders, decodeWords: decodeWords, parseAddress: parseAddress, parseReceived: parseReceived, analyze: analyze, ipKind: ipKind, duration: duration },
+    logic: { parseHeaders: parseHeaders, decodeWords: decodeWords, parseAddress: parseAddress, parseReceived: parseReceived, analyze: analyze, ipKind: ipKind, duration: duration, delayShare: delayShare },
     render: function (container, ui) {
       var h = ui.h;
       var input = ui.textarea({ small: true, noWrap: true, ariaLabel: 'Email headers', placeholder: 'Paste the headers here. Outlook: File > Properties > Internet headers. Gmail: ... > Show original.', onInput: schedule });
@@ -240,6 +246,23 @@
       function schedule() { clearTimeout(timer); timer = setTimeout(run, 200); }
 
       var TONES = { pass: 'success', fail: 'danger', softfail: 'warn', permerror: 'danger', temperror: 'warn', neutral: 'warn', none: 'warn', policy: 'warn' };
+
+      /* Share of the delivery time spent on one hop, as a bar: where the time went, at a glance. */
+      function delayBar(share, slow) {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'hop__bar' + (slow ? ' is-slow' : ''));
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        ['hop__track', 'hop__fill'].forEach(function (cls, i) {
+          var rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('class', cls);
+          rect.setAttribute('width', i ? Math.max(share * 100, share > 0 ? 1 : 0) + '%' : '100%');
+          rect.setAttribute('height', '100%');
+          rect.setAttribute('rx', '2');
+          svg.appendChild(rect);
+        });
+        return svg;
+      }
 
       function section(title, body) {
         return h('section', { class: 'stack' }, [h('h3', { class: 'section-title' }, title), body]);
@@ -286,7 +309,8 @@
                   hop.ip ? hop.ip + (kind ? ' (' + kind + ')' : '') : null,
                   hop.with ? (hop.ip ? ', ' : '') + 'via ' + hop.with : null,
                   hop.date ? (hop.ip || hop.with ? ', ' : '') + hop.date.toLocaleString() : null
-                ])
+                ]),
+                i > 0 ? delayBar(delayShare(hop.delay, a.totalDelay), hop.delay > 300) : null
               ]),
               hop.delay !== null ? ui.badge(i === 0 ? 'start' : '+' + duration(hop.delay), hop.delay > 300 ? 'warn' : (hop.delay < -60 ? 'danger' : null)) : null
             ]);
@@ -303,7 +327,7 @@
       }
 
       container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [
-        ui.panel({ title: 'Headers', fill: true, body: input, actions: [example, open] }).el,
+        ui.panel({ title: 'Headers', fill: true, body: input, actions: [example, ui.wrapToggle([input]), open] }).el,
         ui.panel({ title: 'Analysis', padded: true, body: result }).el
       ]));
       run();

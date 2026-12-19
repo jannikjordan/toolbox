@@ -1,6 +1,6 @@
 /*
- * Image resize and convert on a local canvas. Drop, pick or paste an image, set the size,
- * pick PNG, JPEG or WebP, download. Nothing is uploaded.
+ * Image resize and convert on a local canvas. Drop, pick or paste an image, set the size
+ * (fields, percent buttons or by dragging the picture), pick PNG, JPEG or WebP, download. Nothing is uploaded.
  */
 (function (global) {
   'use strict';
@@ -31,6 +31,18 @@
       else next.width = clampSide(value * original.width / original.height);
     }
     return next;
+  }
+
+  /*
+   * New size from a drag handle. handle: 'e' (right edge), 's' (bottom edge) or 'se' (corner);
+   * point: pointer in image pixels. With keep, the corner follows whichever side moved further.
+   */
+  function dragSize(original, handle, point, current, keep) {
+    var width = handle === 's' ? current.width : point.x;
+    var height = handle === 'e' ? current.height : point.y;
+    if (!keep) return { width: clampSide(width), height: clampSide(height) };
+    var byWidth = handle === 'e' || (handle === 'se' && width / original.width >= height / original.height);
+    return byWidth ? resizeTo(original, 'width', width, current, true) : resizeTo(original, 'height', height, current, true);
   }
 
   function percentOf(original, percent) {
@@ -95,13 +107,14 @@
     icon: 'image-down',
     description: 'Make an image smaller or bigger, or save it as another format.',
     keywords: ['image resize', 'image', 'resize', 'scale', 'convert', 'png', 'jpg', 'jpeg', 'webp', 'compress', 'picture', 'photo', 'screenshot', 'smaller', 'bigger', 'shrink', 'size', 'bild', 'foto', 'verkleinern', 'vergrößern', 'größe ändern', 'umwandeln'],
-    logic: { parseSide: parseSide, resizeTo: resizeTo, percentOf: percentOf, defaultFormat: defaultFormat, outputName: outputName, formatBytes: formatBytes },
+    logic: { parseSide: parseSide, resizeTo: resizeTo, dragSize: dragSize, percentOf: percentOf, defaultFormat: defaultFormat, outputName: outputName, formatBytes: formatBytes },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
       var prefs = store.read('image-resize.options', { keep: true, quality: 85 });
       var state = { file: null, bitmap: null, original: null, size: null, format: 'png', blob: null };
       var previewUrl = null;
+      var sourceUrl = null;
       var timer = null;
 
       var msg = h('p', { class: 'muted' }, 'No image yet.');
@@ -132,8 +145,19 @@
         schedule();
       } });
 
-      var outImg = h('img', { alt: 'Resized image' });
-      var outPreview = h('div', { class: 'image-preview', hidden: true }, outImg);
+      var frame = ui.resizeFrame({
+        label: 'Resized image. Drag the handles to change the size.',
+        onDrag: function (handle, point) {
+          if (state.original) setSize(dragSize(state.original, handle, point, state.size, keep.value()));
+        },
+        onKey: function (dx, dy) {
+          if (!state.original) return;
+          var keepIt = keep.value();
+          if (keepIt && dx) setSize(resizeTo(state.original, 'width', state.size.width + dx, state.size, true));
+          else if (keepIt) setSize(resizeTo(state.original, 'height', state.size.height + dy, state.size, true));
+          else setSize({ width: clampSide(state.size.width + dx), height: clampSide(state.size.height + dy) });
+        }
+      });
       var downloadBtn = ui.button({ label: 'Download', variant: 'accent', onClick: function () {
         if (state.blob) ui.download(outputName(state.file.name, state.format, state.size), state.blob);
       } });
@@ -153,7 +177,13 @@
         state.size = size;
         widthField.set(String(size.width));
         heightField.set(String(size.height));
+        showFrame(sourceUrl);
         schedule();
+      }
+
+      /* While the size changes, show the original stretched; once rendered, show the real result. */
+      function showFrame(src) {
+        frame.set(state.original, state.size, src);
       }
 
       function onSide(side, text) {
@@ -166,6 +196,7 @@
         state.size = resizeTo(state.original, side, value, state.size, keep.value());
         var other = side === 'width' ? heightField : widthField;
         other.set(String(state.size[side === 'width' ? 'height' : 'width']));
+        showFrame(sourceUrl);
         schedule();
       }
 
@@ -176,10 +207,11 @@
 
       function renderOutput() {
         if (!state.bitmap) return;
+        var size = state.size;
         var spec = FORMATS[state.format];
         var canvas;
         try {
-          canvas = drawScaled(state.bitmap, state.size, state.format === 'jpeg');
+          canvas = drawScaled(state.bitmap, size, state.format === 'jpeg');
         } catch (err) {
           show('This size is too large for the browser. Try a smaller one.', true);
           return;
@@ -192,8 +224,7 @@
           state.blob = blob;
           if (previewUrl) URL.revokeObjectURL(previewUrl);
           previewUrl = URL.createObjectURL(blob);
-          outImg.setAttribute('src', previewUrl);
-          outPreview.hidden = false;
+          if (size === state.size) showFrame(previewUrl);
           actions.hidden = false;
           var note = blob.type !== spec.mime ? ' This browser cannot save ' + spec.label + ', so it saved PNG.' : '';
           if (note) state.format = 'png';
@@ -208,6 +239,8 @@
           if (state.bitmap && state.bitmap.close) state.bitmap.close();
           state.file = file;
           state.bitmap = bitmap;
+          if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+          sourceUrl = URL.createObjectURL(file);
           state.original = { width: bitmap.width, height: bitmap.height };
           state.format = defaultFormat(file.type);
           format.set(state.format, false);
@@ -239,13 +272,15 @@
       updateQuality();
 
       var sourcePanel = ui.panel({ title: 'Image', padded: true, body: [zone.el, settings] });
-      var outPanel = ui.panel({ title: 'Result', padded: true, body: [outPreview, actions, msg] });
+      var outPanel = ui.panel({ title: 'Result', padded: true, body: [frame.el, actions, msg] });
       container.appendChild(h('div', { class: 'grid-2' }, [sourcePanel.el, outPanel.el]));
 
       return function () {
         zone.destroy();
         clearTimeout(timer);
+        frame.destroy();
         if (previewUrl) URL.revokeObjectURL(previewUrl);
+        if (sourceUrl) URL.revokeObjectURL(sourceUrl);
         if (state.bitmap && state.bitmap.close) state.bitmap.close();
       };
     }

@@ -196,13 +196,71 @@
     input.addEventListener('change', function () {
       var file = input.files && input.files[0];
       if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function () { opts.onText(String(reader.result), file); };
-      reader.readAsText(file);
+      readText(file, opts.onText);
       input.value = '';
     });
     var btn = button({ label: opts.label || 'Open file', variant: opts.variant || 'secondary', size: opts.size, onClick: function () { input.click(); } });
     return h('span', { class: 'file-button' }, [btn, input]);
+  }
+
+  /*
+   * Load a big vendor script only when a tool needs it (a script tag works on file://, fetch does not).
+   * src is relative to index.html. Each file loads once; later calls get the same promise.
+   */
+  var scripts = {};
+  function loadScript(src) {
+    if (!scripts[src]) {
+      scripts[src] = new Promise(function (resolve, reject) {
+        var el = h('script', { src: src });
+        el.onload = resolve;
+        el.onerror = function () {
+          delete scripts[src];
+          reject(new Error(src + ' could not be loaded'));
+        };
+        document.head.appendChild(el);
+      });
+    }
+    return scripts[src];
+  }
+
+  /*
+   * pdf.js (src/vendor/pdfjs), loaded on first use. The worker file goes first: with window.pdfjsWorker
+   * set, pdf.js runs in the page instead of a web worker, which file:// would block.
+   */
+  function pdfjs() {
+    return loadScript('src/vendor/pdfjs/pdf.worker.min.js').then(function () { return loadScript('src/vendor/pdfjs/pdf.min.js'); }).then(function () {
+      if (!global.pdfjsLib) throw new Error('pdf.js did not load');
+      return global.pdfjsLib;
+    });
+  }
+
+  /*
+   * Render page pageNumber (1-based) of a PDF (bytes) into a new canvas whose long side is box pixels.
+   * Resolves with the canvas; the document is closed afterwards.
+   */
+  /*
+   * Open a PDF (ArrayBuffer or Uint8Array) with pdf.js. pdf.js takes over the buffer it gets, so it
+   * gets a copy. Resolves with the document; close it with doc.loadingTask.destroy().
+   */
+  function openPdf(bytes) {
+    return pdfjs().then(function (lib) {
+      return lib.getDocument({ data: new Uint8Array(bytes).slice(), isEvalSupported: false, verbosity: 0 }).promise;
+    });
+  }
+
+  function renderPdfPage(bytes, pageNumber, box) {
+    return openPdf(bytes).then(function (doc) {
+      return doc.getPage(pageNumber).then(function (page) {
+        var base = page.getViewport({ scale: 1 });
+        var viewport = page.getViewport({ scale: box / Math.max(base.width, base.height) });
+        var canvas = h('canvas', { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
+        return page.render({ canvas: canvas, canvasContext: canvas.getContext('2d'), viewport: viewport }).promise.then(function () {
+          var pages = doc.numPages;
+          doc.loadingTask.destroy();
+          return { canvas: canvas, pages: pages };
+        });
+      });
+    });
   }
 
   /* Save text or a Blob as a file without a server: a Blob URL on a temporary link. */
@@ -353,17 +411,20 @@
       var start = opts.header ? 1 : 0;
       var controls = h('tr', { class: 'grid-table__controls' }, [h('th', { class: 'grid-table__corner' })].concat(
         range(cols).map(function (c) {
+          var tag = opts.columnTag ? opts.columnTag(c) : '';
           return h('th', {}, [
             iconButton('Sort by column ' + (c + 1), 'arrow-up-down', function () { opts.onSort(c); }),
-            iconButton('Delete column ' + (c + 1), 'x', function () { opts.onDeleteCol(c); })
+            iconButton('Delete column ' + (c + 1), 'x', function () { opts.onDeleteCol(c); }),
+            tag ? h('span', { class: 'grid-table__tag grid-table__tag--' + tag.replace(/\W/g, ''), title: 'Column type: ' + tag }, tag) : null
           ]);
         })
       ));
       var body = [];
       for (var r = 0; r < limit; r++) {
         var isHeader = opts.header && r === 0;
-        body.push(h('tr', { class: isHeader ? 'grid-table__head' : null }, [
-          h('th', { class: 'grid-table__rownum' }, [
+        var flag = opts.rowFlag ? opts.rowFlag(r) : '';
+        body.push(h('tr', { class: (isHeader ? 'grid-table__head' : '') + (flag ? ' is-flagged' : '') || null }, [
+          h('th', { class: 'grid-table__rownum', title: flag || null }, [
             isHeader ? h('span', { class: 'muted' }, 'Head') : h('span', {}, String(r - start + 1)),
             iconButton('Delete row ' + (r + 1), 'x', (function (row) { return function () { opts.onDeleteRow(row); }; })(r))
           ])
@@ -430,22 +491,234 @@
     return { el: el, layout: layout, columns: function () { return lastCount; } };
   }
 
+  /*
+   * Resizable picture: shows an image at a size on a fixed scale, with the original size as a dashed
+   * outline, and handles on the right edge, bottom edge and corner to drag a new size.
+   * Built as one SVG with a viewBox, so sizes are attributes, never inline styles.
+   * opts: label (for screen readers), onDrag(handle, point) where handle is 'e', 's' or 'se' and point is
+   * the pointer in image pixels; onKey(dx, dy) for arrow keys on the corner handle.
+   * Returns { el, set(original, size, src), destroy }.
+   */
+  function resizeFrame(opts) {
+    var svg = svgNode('svg', { class: 'resize-frame', preserveAspectRatio: 'xMinYMin meet', role: 'group', 'aria-label': opts.label || 'Resize' });
+    var ghost = svgNode('rect', { class: 'resize-frame__original' });
+    var image = svgNode('image', { class: 'resize-frame__image', preserveAspectRatio: 'none' });
+    var outline = svgNode('rect', { class: 'resize-frame__outline' });
+    var handles = {
+      e: svgNode('rect', { class: 'resize-frame__handle resize-frame__handle--e' }),
+      s: svgNode('rect', { class: 'resize-frame__handle resize-frame__handle--s' }),
+      se: svgNode('rect', {
+        class: 'resize-frame__handle resize-frame__handle--se', tabindex: '0', role: 'button',
+        'aria-label': 'Drag or use the arrow keys to resize. Shift moves 10 pixels.'
+      })
+    };
+    [image, ghost, outline, handles.e, handles.s, handles.se].forEach(function (node) { svg.appendChild(node); });
+    svg.hidden = true;
+
+    var view = { width: 1, height: 1 };
+    var shown = null;
+    var dragging = null;
+    var observer = null;
+
+    function svgNode(tag, attrs) {
+      var node = document.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+      return node;
+    }
+
+    function box(node, x, y, w, hgt) {
+      node.setAttribute('x', x);
+      node.setAttribute('y', y);
+      node.setAttribute('width', Math.max(0, w));
+      node.setAttribute('height', Math.max(0, hgt));
+    }
+
+    /* Image pixels per screen pixel, so handles keep the same size on screen at any zoom. */
+    function unit() {
+      var ctm = svg.getScreenCTM && svg.getScreenCTM();
+      return ctm && ctm.a ? 1 / ctm.a : 1;
+    }
+
+    function draw() {
+      if (!shown) return;
+      var w = shown.size.width;
+      var hgt = shown.size.height;
+      var u = unit();
+      var grip = 14 * u;
+      var thin = 6 * u;
+      box(ghost, 0, 0, shown.original.width, shown.original.height);
+      box(image, 0, 0, w, hgt);
+      box(outline, 0, 0, w, hgt);
+      box(handles.e, w - thin / 2, hgt / 2 - grip, thin, grip * 2);
+      box(handles.s, w / 2 - grip, hgt - thin / 2, grip * 2, thin);
+      box(handles.se, w - grip / 2, hgt - grip / 2, grip, grip);
+    }
+
+    /* Room around the bigger of original and new size, kept still while dragging so the scale does not jump. */
+    function fitView() {
+      if (dragging) return;
+      var w = Math.max(shown.original.width, shown.size.width) * 1.25;
+      var hgt = Math.max(shown.original.height, shown.size.height) * 1.25;
+      if (w === view.width && hgt === view.height) return;
+      view = { width: w, height: hgt };
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + hgt);
+    }
+
+    function pointFor(e) {
+      var ctm = svg.getScreenCTM();
+      if (!ctm) return null;
+      var p = svg.createSVGPoint();
+      p.x = e.clientX;
+      p.y = e.clientY;
+      p = p.matrixTransform(ctm.inverse());
+      return { x: p.x, y: p.y };
+    }
+
+    Object.keys(handles).forEach(function (name) {
+      var node = handles[name];
+      node.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        dragging = name;
+        node.setPointerCapture(e.pointerId);
+        if (node.hasAttribute('tabindex')) node.focus(); // preventDefault above skips the usual focus on click
+        svg.classList.add('is-dragging');
+      });
+      node.addEventListener('pointermove', function (e) {
+        if (dragging !== name) return;
+        var point = pointFor(e);
+        if (point) opts.onDrag(name, point);
+      });
+      function stop() {
+        if (dragging !== name) return;
+        dragging = null;
+        svg.classList.remove('is-dragging');
+        fitView();
+        draw();
+      }
+      node.addEventListener('pointerup', stop);
+      node.addEventListener('pointercancel', stop);
+    });
+
+    handles.se.addEventListener('keydown', function (e) {
+      var step = e.shiftKey ? 10 : 1;
+      var moves = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] };
+      if (!moves[e.key] || !opts.onKey) return;
+      e.preventDefault();
+      opts.onKey(moves[e.key][0], moves[e.key][1]);
+    });
+
+    if (global.ResizeObserver) {
+      observer = new global.ResizeObserver(draw);
+      observer.observe(svg);
+    }
+
+    return {
+      el: svg,
+      set: function (original, size, src) {
+        shown = { original: original, size: size };
+        if (src && image.getAttribute('href') !== src) image.setAttribute('href', src);
+        svg.hidden = false;
+        fitView();
+        draw();
+      },
+      destroy: function () { if (observer) observer.disconnect(); }
+    };
+  }
+
   /* Placeholder for an area with nothing in it yet: a short hint and optional actions. Returns the element. */
   function emptyState(opts) {
     return h('div', { class: 'empty-state' }, [h('p', { class: 'empty-state__text' }, opts.text), opts.actions || null]);
   }
 
   /* Label and value pairs, each value with its own Copy button. rows: [{ label, value }]. */
-  function keyValue(rows) {
-    return h('dl', { class: 'kv' }, rows.map(function (row) {
-      return h('div', { class: 'kv__row' }, [
+  /* Label, value and Copy per row. row.match highlights the row. opts.pre keeps line breaks in values (multi-line text). */
+  function keyValue(rows, opts) {
+    return h('dl', { class: 'kv' + (opts && opts.pre ? ' kv--pre' : '') }, rows.map(function (row) {
+      return h('div', { class: 'kv__row' + (row.match ? ' is-match' : '') }, [
         h('dt', { class: 'kv__label' }, row.label),
         h('dd', { class: 'kv__value' }, [h('code', {}, row.value), copyButton(function () { return row.value; }, { variant: 'ghost' })])
       ]);
     }));
   }
 
+  /* Files a text box can load: text types, or a known text extension when the browser gives no type. */
+  var TEXT_EXT = /\.(txt|text|md|markdown|csv|tsv|json|jsonc|ya?ml|xml|sql|eml|log|ini|conf|cfg|toml|env|html?|css|js|ts|sh|ps1|py)$/i;
+  function isTextFile(file) {
+    return /^text\/|json|xml|yaml|csv|sql|rfc822|javascript/.test(file.type || '') || TEXT_EXT.test(file.name || '');
+  }
+
+  function readText(file, onText) {
+    var reader = new FileReader();
+    reader.onload = function () { onText(String(reader.result), file); };
+    reader.readAsText(file);
+  }
+
+  function hasFiles(event) {
+    var types = event.dataTransfer && event.dataTransfer.types;
+    return !!types && Array.prototype.indexOf.call(types, 'Files') !== -1;
+  }
+
+  /*
+   * A text file dropped on el is read and handed to onText(text, file), instead of the browser
+   * leaving the page to open it. Other files are ignored.
+   */
+  function acceptTextDrop(el, onText) {
+    el.addEventListener('dragover', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      el.classList.add('is-dragover');
+    });
+    el.addEventListener('dragleave', function () { el.classList.remove('is-dragover'); });
+    el.addEventListener('drop', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      el.classList.remove('is-dragover');
+      var file = event.dataTransfer.files[0];
+      if (file && isTextFile(file)) readText(file, onText);
+    });
+  }
+
+  /*
+   * Editable boxes take dropped text files. Default: the text replaces the value and fires input,
+   * so the tool updates as if it was typed. opts.onFileText overrides that, dropFiles: false turns it off.
+   */
   function textarea(opts) {
+    var el = textareaEl(opts);
+    if (!opts.readonly && opts.dropFiles !== false) {
+      acceptTextDrop(el, opts.onFileText || function (text) {
+        el.value = text;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    return el;
+  }
+
+  /*
+   * Toggle soft wrap for code boxes that start unwrapped (noWrap). One choice for all tools,
+   * remembered, because people want long lines either always visible or never broken.
+   */
+  function wrapToggle(areas) {
+    var store = global.Toolbox.storage;
+    var on = store ? !!store.read('ui.wrap', false) : false;
+    var btn = iconButton({ label: 'Wrap long lines', icon: 'text-wrap', size: 'sm', toggle: true, onClick: function () {
+      on = !on;
+      if (store) store.write('ui.wrap', on);
+      apply();
+    } });
+    function apply() {
+      btn.setAttribute('aria-pressed', String(on));
+      areas.forEach(function (area) {
+        if (area.tagName !== 'TEXTAREA') area.classList.toggle('code-view--wrap', on);
+        else if (on) area.removeAttribute('wrap');
+        else area.setAttribute('wrap', 'off');
+      });
+    }
+    apply();
+    return btn;
+  }
+
+  function textareaEl(opts) {
     return h('textarea', {
       id: opts.id || nextId('text'),
       class: 'textarea' + (opts.readonly ? ' textarea--readonly' : '') + (opts.small ? ' textarea--sm' : ''),
@@ -473,6 +746,53 @@
     return { el: el, setMeta: function (text) { meta.textContent = text; } };
   }
 
+  /*
+   * Month calendar. weeks is a list of 7-day rows (Monday first) with day numbers or null for padding.
+   * mark is the day to highlight.
+   */
+  function monthCalendar(opts) {
+    var head = h('tr', {}, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(function (d) { return h('th', { scope: 'col' }, d); }));
+    var rows = opts.weeks.map(function (week) {
+      return h('tr', {}, week.map(function (day) {
+        var cls = 'month-cal__day' + (day === null ? ' is-empty' : '') + (day === opts.mark ? ' is-mark' : '');
+        return h('td', { class: cls, 'aria-current': day === opts.mark ? 'date' : null }, day === null ? '' : String(day));
+      }));
+    });
+    return h('table', { class: 'month-cal' }, [h('caption', { class: 'month-cal__title' }, opts.title), h('thead', {}, head), h('tbody', {}, rows)]);
+  }
+
+  /*
+   * Large view in a native modal dialog (Esc and the close button close it). show(title, body, nav)
+   * replaces the content; nav is an optional list of extra header buttons.
+   */
+  function lightbox() {
+    var title = h('span', { class: 'lightbox__title' });
+    var tools = h('span', { class: 'lightbox__tools' });
+    var body = h('div', { class: 'lightbox__body' });
+    var dialog = h('dialog', { class: 'lightbox', 'aria-label': 'Large view' }, [
+      h('div', { class: 'lightbox__header' }, [title, tools,
+        iconButton({ label: 'Close', icon: 'x', onClick: function () { dialog.close(); } })]),
+      body
+    ]);
+    /* A click on the dark backdrop lands on the dialog itself. */
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+    document.body.appendChild(dialog);
+    return {
+      el: dialog,
+      body: body,
+      show: function (text, content, nav) {
+        title.textContent = text;
+        tools.textContent = '';
+        (nav || []).forEach(function (b) { tools.appendChild(b); });
+        body.textContent = '';
+        body.appendChild(content);
+        if (!dialog.open) dialog.showModal();
+      },
+      isOpen: function () { return dialog.open; },
+      destroy: function () { if (dialog.open) dialog.close(); dialog.remove(); }
+    };
+  }
+
   function toolbar(children) {
     return h('div', { class: 'toolbar' }, children);
   }
@@ -483,6 +803,27 @@
 
   function stack(children) {
     return h('div', { class: 'stack' }, children);
+  }
+
+  /*
+   * Horizontal bar for a share from 0 to 1 (strength, progress). An SVG with width attributes,
+   * so no inline styles. tone: success | warn | danger, or none for the accent colour.
+   */
+  function meter(share, tone, label) {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'meter' + (tone ? ' meter--' + tone : ''));
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', label || Math.round(share * 100) + '%');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    [['meter__track', 1], ['meter__fill', Math.max(0, Math.min(1, share))]].forEach(function (part) {
+      var rect = document.createElementNS(SVG_NS, 'rect');
+      rect.setAttribute('class', part[0]);
+      rect.setAttribute('width', part[1] * 100 + '%');
+      rect.setAttribute('height', '100%');
+      rect.setAttribute('rx', '3');
+      svg.appendChild(rect);
+    });
+    return svg;
   }
 
   function badge(text, tone) {
@@ -501,10 +842,87 @@
    * the input is empty, so a first-time visitor sees what the tool does without knowing what to paste.
    * Returns { input, output, update } so tools can add controls that re-run it.
    */
+  /*
+   * Read-only code with syntax colours: tokens from Toolbox.highlight (src/ui/highlight.js).
+   * Behaves like a read-only textarea for tools: .value reads and writes the text, and
+   * setTokens(tokens) shows coloured text. Focusable, so keyboard users can scroll and select it.
+   */
+  function codeView(opts) {
+    var el = h('pre', { class: 'code-view', tabindex: '0', role: 'textbox', 'aria-readonly': 'true', 'aria-multiline': 'true', 'aria-label': opts.ariaLabel || 'Output', 'data-placeholder': opts.placeholder || null });
+    function setTokens(tokens) {
+      el.textContent = '';
+      tokens.forEach(function (t) {
+        el.appendChild(t[0] ? h('span', { class: 'tok-' + t[0] }, t[1]) : document.createTextNode(t[1]));
+      });
+    }
+    Object.defineProperty(el, 'value', {
+      get: function () { return el.textContent; },
+      set: function (text) { el.textContent = text; }
+    });
+    el.setTokens = setTokens;
+    return el;
+  }
+
+  /*
+   * Collapsible tree of parsed JSON: objects and arrays are <details>, so mouse and keyboard
+   * work natively. The first two levels start open; deeper children are built when opened,
+   * which keeps big files fast. Returns { el, expandAll, collapseAll }.
+   */
+  function jsonTree(value) {
+    function typeOf(v) {
+      if (v === null) return 'null';
+      return Array.isArray(v) ? 'array' : typeof v;
+    }
+    function label(key, isIndex) {
+      if (key === null) return null;
+      return [h('span', { class: isIndex ? 'json-tree__index' : 'tok-key' }, isIndex ? String(key) : JSON.stringify(key)), h('span', { class: 'tok-punct' }, ': ')];
+    }
+    function leaf(key, isIndex, v) {
+      var t = typeOf(v);
+      var cls = t === 'string' ? 'tok-str' : (t === 'number' ? 'tok-num' : 'tok-lit');
+      return h('div', { class: 'json-tree__leaf' }, [label(key, isIndex), h('span', { class: cls }, JSON.stringify(v))]);
+    }
+    function node(key, isIndex, v, depth) {
+      var t = typeOf(v);
+      if (t !== 'object' && t !== 'array') return leaf(key, isIndex, v);
+      var keys = t === 'array' ? v.map(function (x, i) { return i; }) : Object.keys(v);
+      var count = keys.length + (t === 'array' ? (keys.length === 1 ? ' item' : ' items') : (keys.length === 1 ? ' key' : ' keys'));
+      var box = h('div', { class: 'json-tree__children' });
+      var built = false;
+      function build() {
+        if (built) return;
+        built = true;
+        keys.forEach(function (k) { box.appendChild(node(k, t === 'array', v[k], depth + 1)); });
+      }
+      var details = h('details', { class: 'json-tree__node', open: depth < 2 && keys.length > 0 }, [
+        h('summary', {}, [label(key, isIndex), h('span', { class: 'tok-punct' }, t === 'array' ? '[ ]' : '{ }'), h('span', { class: 'json-tree__count' }, count)]),
+        box
+      ]);
+      details.addEventListener('toggle', function () { if (details.open) build(); });
+      if (details.open) build();
+      return details;
+    }
+    var el = h('div', { class: 'json-tree' }, node(null, false, value, 0));
+    function setAll(open) {
+      // Opening builds children, which may add more closed nodes: repeat until none are left.
+      var guard = 0;
+      var nodes;
+      do {
+        nodes = Array.prototype.filter.call(el.querySelectorAll('details'), function (d) { return d.open !== open; });
+        nodes.forEach(function (d) { d.open = open; if (open) d.dispatchEvent(new Event('toggle')); });
+        guard += 1;
+      } while (open && nodes.length && guard < 50);
+    }
+    return { el: el, expandAll: function () { setAll(true); }, collapseAll: function () { setAll(false); } };
+  }
+
   function textIO(container, opts) {
     var inputId = nextId('in');
     var input = textarea({ id: inputId, value: opts.initial || '', placeholder: opts.placeholder, noWrap: opts.noWrap, onInput: update });
-    var output = textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap, placeholder: opts.outputPlaceholder || 'The result appears here' });
+    var outputPlaceholder = opts.outputPlaceholder || 'The result appears here';
+    // highlight(value) gives coloured tokens for the output; without it the output is a plain textarea.
+    var output = opts.highlight ? codeView({ ariaLabel: 'Output', placeholder: outputPlaceholder })
+      : textarea({ readonly: true, ariaLabel: 'Output', noWrap: opts.noWrap, placeholder: outputPlaceholder });
     var exampleButton = opts.example ? exampleBtn(function () {
       input.value = typeof opts.example === 'function' ? opts.example() : opts.example;
       update();
@@ -512,7 +930,8 @@
     }) : null;
     var inPanel = panel({
       title: opts.inputLabel || 'Input', labelFor: inputId, fill: true, body: input,
-      actions: [exampleButton, button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })]
+      actions: [exampleButton, opts.noWrap ? wrapToggle([input, output]) : null,
+        button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })]
     });
     var outPanel = panel({
       title: opts.outputLabel || 'Output', fill: true, body: output,
@@ -521,7 +940,8 @@
 
     function update() {
       var result = opts.transform(input.value);
-      output.value = result.ok ? result.value : result.error;
+      if (opts.highlight && result.ok && result.value) output.setTokens(opts.highlight(result.value, input.value));
+      else output.value = result.ok ? result.value : result.error;
       output.classList.toggle('is-error', !result.ok);
       inPanel.setMeta(input.value.length + ' chars');
       if (exampleButton) exampleButton.hidden = input.value.length > 0;
@@ -529,7 +949,8 @@
     }
 
     if (opts.controls) container.appendChild(toolbar(opts.controls));
-    container.appendChild(grid([inPanel.el, outPanel.el]));
+    // between: an extra panel shown between input and output (three columns).
+    container.appendChild(opts.between ? h('div', { class: 'grid-3' }, [inPanel.el, opts.between, outPanel.el]) : grid([inPanel.el, outPanel.el]));
     if (opts.footer) container.appendChild(toolbar(opts.footer));
     update();
     return { input: input, output: output, update: update };
@@ -538,7 +959,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
-    grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
+    download: download, codeView: codeView, jsonTree: jsonTree, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, monthCalendar: monthCalendar, lightbox: lightbox, textarea: textarea, panel: panel, toolbar: toolbar,
+    grid: grid, stack: stack, meter: meter, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

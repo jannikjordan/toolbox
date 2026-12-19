@@ -40,6 +40,25 @@
       return poolSize > 1 ? Math.round(length * Math.log2(poolSize)) : 0;
     }
 
+    /*
+     * How long guessing takes on average (half the space) at 10 billion guesses a second, a fast
+     * offline attack on a leaked hash. Rough on purpose: it is there to compare settings.
+     */
+    function crackTime(bits) {
+      var seconds = Math.pow(2, bits - 1) / 1e10;
+      var units = [[60, 'seconds'], [60, 'minutes'], [24, 'hours'], [365, 'days'], [1000, 'years']];
+      if (seconds < 1) return 'less than a second';
+      var value = seconds;
+      for (var i = 0; i < units.length; i++) {
+        if (value < units[i][0]) return Math.round(value) + ' ' + units[i][1];
+        value /= units[i][0];
+      }
+      var years = seconds / 31536000;
+      if (years < 1e6) return 'thousands of years';
+      if (years < 1e9) return 'millions of years';
+      return 'longer than the universe is old';
+    }
+
     function strength(bits) {
       if (bits >= 128) return { label: 'Very strong', tone: 'success' };
       if (bits >= 80) return { label: 'Strong', tone: 'success' };
@@ -47,7 +66,7 @@
       return { label: 'Weak', tone: 'danger' };
     }
 
-    return { buildPool: buildPool, generate: generate, entropyBits: entropyBits, strength: strength };
+    return { buildPool: buildPool, generate: generate, entropyBits: entropyBits, strength: strength, crackTime: crackTime };
   })();
 
   var words = (function () {
@@ -94,6 +113,13 @@
     return { generate: generate, entropyBits: entropyBits, randomIndex: randomIndex };
   })();
 
+  /* Strength as a bar (full at 128 bits) and a rough time to guess, under the result. */
+  function showMeter(ui, slot, bits, s) {
+    slot.textContent = '';
+    slot.appendChild(ui.meter(Math.min(bits / 128, 1), s.tone, s.label + ', ' + bits + ' bits'));
+    slot.appendChild(ui.h('span', { class: 'muted' }, 'Guessing takes about ' + chars.crackTime(bits) + ' at 10 billion tries per second.'));
+  }
+
   function renderChars(container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
@@ -102,6 +128,7 @@
       var results = h('div', { class: 'stack' });
       var info = h('span', { class: 'muted' });
       var badgeSlot = h('span', { class: 'toolbar__spacer' });
+      var meterSlot = h('div', { class: 'strength' });
 
       function save() { store.write('random-string.options', opts); }
 
@@ -120,6 +147,7 @@
         info.textContent = 'Pool: ' + pool.length + ' characters, about ' + bits + ' bits of entropy per string';
         badgeSlot.textContent = '';
         badgeSlot.appendChild(ui.badge(s.label, s.tone));
+        showMeter(ui, meterSlot, bits, s);
       }
 
       function onChange(key) {
@@ -137,7 +165,7 @@
 
       container.appendChild(ui.panel({
         padded: true,
-        body: [results, ui.toolbar([ui.button({ label: 'Generate', variant: 'accent', onClick: run }), info, badgeSlot])]
+        body: [results, ui.toolbar([ui.button({ label: 'Generate', variant: 'accent', onClick: run }), info, badgeSlot]), meterSlot]
       }).el);
       container.appendChild(ui.panel({
         padded: true,
@@ -153,6 +181,7 @@
       var results = h('div', { class: 'stack' });
       var info = h('span', { class: 'muted' });
       var badgeSlot = h('span', { class: 'toolbar__spacer' });
+      var meterSlot = h('div', { class: 'strength' });
 
       function run() {
         results.textContent = '';
@@ -168,6 +197,7 @@
         badgeSlot.textContent = '';
         var s = chars.strength(bits);
         badgeSlot.appendChild(ui.badge(s.label, s.tone));
+        showMeter(ui, meterSlot, bits, s);
       }
 
       function onChange(key) {
@@ -189,7 +219,7 @@
 
       container.appendChild(ui.panel({
         padded: true,
-        body: [results, ui.toolbar([ui.button({ label: 'Generate', variant: 'accent', onClick: run }), info, badgeSlot])]
+        body: [results, ui.toolbar([ui.button({ label: 'Generate', variant: 'accent', onClick: run }), info, badgeSlot]), meterSlot]
       }).el);
       container.appendChild(ui.panel({
         padded: true,
@@ -208,7 +238,7 @@
     description: 'Create strong passwords or easy to type passphrases.',
     keywords: ['password', 'passphrase', 'password generator', 'random string', 'token', 'diceware', 'eff', 'words', 'generator', 'random', 'passwort', 'kennwort', 'generate', 'create', 'strong'],
     logic: {
-      buildPool: chars.buildPool, generate: chars.generate, entropyBits: chars.entropyBits, strength: chars.strength,
+      buildPool: chars.buildPool, generate: chars.generate, entropyBits: chars.entropyBits, strength: chars.strength, crackTime: chars.crackTime,
       passphrase: words.generate, passphraseBits: words.entropyBits, randomIndex: words.randomIndex
     },
     render: function (container, ui) {

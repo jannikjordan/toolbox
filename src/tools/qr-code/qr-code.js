@@ -444,7 +444,7 @@
         return buildPayload(kind.id, values);
       }
       var canvas = h('canvas', { width: '1', height: '1', 'aria-label': 'QR code preview', role: 'img' });
-      var preview = h('div', { class: 'image-preview image-preview--pixel', hidden: true }, canvas);
+      var preview = h('div', { class: 'image-preview image-preview--pixel image-preview--fit' }, canvas);
       var createMsg = h('p', { class: 'muted' }, 'Fill in the fields to create a QR code.');
       var downloads = ui.toolbar([
         ui.button({ label: 'Download PNG', variant: 'accent', size: 'sm', onClick: function () {
@@ -473,23 +473,35 @@
         }, function () { showCreateError(new Error('Copy was blocked. Use Download PNG.')); });
       }
 
+      /* A faded sample fills the preview while there is nothing to encode yet. */
+      var SAMPLE = matrix('Toolbox', 'M');
+      function paint(m, sample) {
+        var pixels = toPixels(m, opts.scale);
+        canvas.width = pixels.width;
+        canvas.height = pixels.height;
+        canvas.getContext('2d').putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
+        preview.classList.toggle('is-sample', sample);
+        return pixels;
+      }
+
       function draw() {
         var value;
         current = null;
         payloadView.textContent = '';
-        preview.hidden = true;
+        preview.classList.remove('is-sample');
         downloads.hidden = true;
-        createPanel.setMeta('');
+        codePanel.setMeta('');
         try {
           value = payload();
         } catch (err) {
-          preview.hidden = true;
+          paint(SAMPLE, true);
           showCreateError(err);
           return;
         }
         if (kind.id !== 'text') payloadView.textContent = value;
         if (!value) {
-          createMsg.textContent = 'Fill in the fields to create a QR code.';
+          paint(SAMPLE, true);
+          createMsg.textContent = 'Fill in the fields to create your QR code.';
           createMsg.className = 'muted';
           return;
         }
@@ -499,24 +511,20 @@
           showCreateError(err);
           return;
         }
-        var pixels = toPixels(current, opts.scale);
-        canvas.width = pixels.width;
-        canvas.height = pixels.height;
-        canvas.getContext('2d').putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
-        preview.hidden = false;
+        var pixels = paint(current, false);
         downloads.hidden = false;
         createMsg.textContent = pixels.width + ' × ' + pixels.height + ' px';
         createMsg.className = 'muted';
-        createPanel.setMeta('Version ' + version(current) + ', ' + current.length + ' × ' + current.length + ' modules');
+        codePanel.setMeta('Version ' + version(current) + ', ' + current.length + ' × ' + current.length + ' modules');
       }
 
       function onOption(key) {
         return function (value) { opts[key] = value; store.write('qr-code.options', opts); draw(); };
       }
 
-      var level = ui.segmented({
+      var level = ui.select({
         label: 'Error correction',
-        options: [{ value: 'L', label: 'L 7%' }, { value: 'M', label: 'M 15%' }, { value: 'Q', label: 'Q 25%' }, { value: 'H', label: 'H 30%' }],
+        options: [{ value: 'L', label: 'Low (7%)' }, { value: 'M', label: 'Medium (15%)' }, { value: 'Q', label: 'Quartile (25%)' }, { value: 'H', label: 'High (30%)' }],
         value: opts.level,
         onChange: onOption('level')
       });
@@ -524,10 +532,11 @@
 
       var createPanel = ui.panel({
         title: 'Create', padded: true,
-        body: [typeSelect.el, formSlot, payloadView, preview, downloads, createMsg,
-          ui.grid([h('div', { class: 'field' }, [h('span', { class: 'field__label' }, 'Error correction'), level.el]), scale.el]),
+        body: [typeSelect.el, formSlot, payloadView,
+          level.el, scale.el,
           h('p', { class: 'muted' }, 'A QR code holds about 2,900 bytes at most, so images or files do not fit. Put them online and use a Link.')]
       });
+      var codePanel = ui.panel({ title: 'QR code', padded: true, body: [preview, downloads, createMsg] });
 
       /* Read */
       var readCanvas = h('canvas', { width: '1', height: '1', 'aria-label': 'Image that was read', role: 'img' });
@@ -607,7 +616,7 @@
 
       var readPanel = ui.panel({ title: 'Read', padded: true, body: [zone.el, readPreview, detail, result, resultBar, readMsg] });
 
-      container.appendChild(h('div', { class: 'grid-2' }, [createPanel.el, readPanel.el]));
+      container.appendChild(h('div', { class: 'grid-3' }, [createPanel.el, codePanel.el, readPanel.el]));
       buildForm();
       draw();
       container.appendChild(h('p', { class: 'muted' }, 'QR Code is a registered trademark of DENSO WAVE INCORPORATED.'));
