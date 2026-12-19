@@ -43,3 +43,16 @@ test('cron: plain English description', () => {
   assert.equal(cron.describe('*/5 * * * *'), 'Every 5 minutes');
   assert.throws(() => cron.describe('99 * * * *'), /minutes/);
 });
+
+test('cron: week grid counts runs per hour', () => {
+  const { weekGrid, heatLevel } = require('./load').Toolbox.get('cron').logic;
+  const monday = new Date(2026, 11, 14, 10, 0); // a Monday
+  const days = weekGrid('0 8 * * 1-5', monday);
+  assert.equal(days.length, 7);
+  assert.equal(days[0].hours[8], 1);
+  assert.equal(days[0].hours[9], 0);
+  assert.equal(days[5].hours[8], 0); // Saturday
+  assert.equal(weekGrid('*/15 * * * *', monday)[0].hours[3], 4);
+  assert.equal(weekGrid('* * * * *', monday)[6].hours[23], 60);
+  assert.deepEqual([0, 1, 4, 20, 60].map(heatLevel), [0, 1, 2, 3, 4]);
+});
