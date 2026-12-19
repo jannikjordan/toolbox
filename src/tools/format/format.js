@@ -256,6 +256,7 @@
       xmlFormat: xml.format, tokenize: xml.tokenize, check: xml.check
     },
     render: function (container, ui) {
+      var h = ui.h;
       var store = global.Toolbox.storage;
       var opts = store.read('format.opts', { lang: 'auto', minify: false, indent: '2', sortKeys: false });
       var io;
@@ -285,23 +286,56 @@
       });
       var sort = ui.checkbox({ label: 'Sort JSON keys', checked: opts.sortKeys, onChange: function (value) { set('sortKeys', value); } });
       sort.el.hidden = opts.lang === 'xml';
+      /* Tree view for JSON: the formatted output parsed again, shown in place of the code. */
+      var view = store.read('format.view', 'code');
+      var tree = null;
+      var treeSlot = h('div', { class: 'json-tree-slot', hidden: true });
+      var treeBar = ui.toolbar([
+        ui.button({ label: 'Expand all', variant: 'ghost', size: 'sm', onClick: function () { if (tree) tree.expandAll(); } }),
+        ui.button({ label: 'Collapse all', variant: 'ghost', size: 'sm', onClick: function () { if (tree) tree.collapseAll(); } })
+      ]);
+      var viewPicker = ui.segmented({
+        label: 'View',
+        options: [{ value: 'code', label: 'Code' }, { value: 'tree', label: 'Tree' }],
+        value: view,
+        onChange: function (value) { view = value; store.write('format.view', value); io.update(); }
+      });
+
+      function showTree(formatted, isJson) {
+        viewPicker.el.hidden = !isJson;
+        if (!io) return; // first run happens while textIO is being built; update() runs again below
+        var useTree = isJson && view === 'tree' && formatted !== null;
+        treeSlot.hidden = !useTree;
+        io.output.hidden = useTree;
+        if (!useTree) return;
+        treeSlot.textContent = '';
+        tree = ui.jsonTree(JSON.parse(formatted));
+        treeSlot.appendChild(treeBar);
+        treeSlot.appendChild(tree.el);
+      }
+
       io = ui.textIO(container, {
         placeholder: 'Paste JSON or XML',
         example: function () { return EXAMPLES[opts.lang === 'xml' ? 'xml' : 'json']; },
         noWrap: true,
-        controls: [lang.el, mode.el, indent.el, sort.el],
+        controls: [lang.el, mode.el, indent.el, sort.el, viewPicker.el],
         highlight: function (value, text) {
           return global.Toolbox.highlight[(opts.lang === 'auto' ? detect(text) : opts.lang) === 'xml' ? 'xml' : 'json'](value);
         },
         transform: function (text) {
           var kind = opts.lang === 'auto' ? detect(text) : opts.lang;
           try {
-            return { ok: true, value: kind === 'xml' ? xml.format(text, opts) : json.format(text, opts) };
+            var value = kind === 'xml' ? xml.format(text, opts) : json.format(text, opts);
+            showTree(text.trim() ? value : null, kind !== 'xml');
+            return { ok: true, value: value };
           } catch (e) {
+            showTree(null, kind !== 'xml');
             return { ok: false, error: (kind === 'xml' ? 'XML: ' : 'JSON: ') + e.message };
           }
         }
       });
+      io.output.parentNode.appendChild(treeSlot);
+      io.update();
       io.input.focus();
     }
   });
