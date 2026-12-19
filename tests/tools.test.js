@@ -157,3 +157,9 @@ test('passphrase generator', () => {
   const values = [0xFFFFFFFF, 7];
   assert.equal(randomIndex(10, (arr) => { arr[0] = values.shift(); }), 7);
 });
+
+test('case converter shows every case at once', () => {
+  const all = logic('case').convertAll('max retries');
+  assert.equal(all.length, 8);
+  assert.deepEqual(all.find((r) => r.value === 'kebab'), { value: 'kebab', label: 'kebab-case', text: 'max-retries' });
+});
