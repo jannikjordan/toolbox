@@ -825,3 +825,8 @@ a.btn { text-decoration: none; }
 .dns-table th, .dns-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border-soft); text-align: left; vertical-align: top; }
 .dns-table th { color: var(--color-muted); font-weight: 600; }
 .dns-table__value { font-family: var(--font-mono); overflow-wrap: anywhere; }
+
+/* Image preview that fills the panel and scales its picture to fit (QR code) */
+.image-preview--fit { position: relative; flex: 1 1 0; min-height: 160px; }
+.image-preview--fit canvas { position: absolute; top: var(--space-4); left: var(--space-4); width: calc(100% - 2 * var(--space-4)); height: calc(100% - 2 * var(--space-4)); max-width: none; max-height: none; object-fit: contain; }
+.image-preview.is-sample canvas { opacity: 0.15; }
