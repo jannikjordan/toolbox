@@ -82,8 +82,13 @@ const PROBE = `<script>
     var doc = document.scrollingElement;
     var content = document.querySelector('.content');
     var problems = [];
-    if (doc.scrollHeight > innerHeight + 1) problems.push('page scrolls by ' + (doc.scrollHeight - innerHeight) + 'px');
     if (doc.scrollWidth > innerWidth + 1) problems.push('page scrolls sideways');
+    /* Phones scroll the page down as usual; only sideways scrolling is a problem there. */
+    if (innerWidth <= 760) {
+      if (problems.length) out.push((id || 'home') + ': ' + problems.join(', '));
+      return;
+    }
+    if (doc.scrollHeight > innerHeight + 1) problems.push('page scrolls by ' + (doc.scrollHeight - innerHeight) + 'px');
     if (content.scrollHeight > content.clientHeight + 1) problems.push('content scrolls by ' + (content.scrollHeight - content.clientHeight) + 'px');
     /* Start page: every category is one whole box with its tools (CSS columns once split boxes and left empty ones). */
     document.querySelectorAll('.tool-section').forEach(function (box) {
@@ -145,3 +150,11 @@ for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080]]) {
     assert.deepEqual(result.problems, [], 'viewport ' + result.size);
   });
 }
+
+test('no page scrolls sideways on a 500px wide phone (the narrowest headless Chrome window)', { skip }, () => {
+  let result = probeLayout(500, 844);
+  const got = result.size.split('x').map(Number);
+  if (got[0] !== 500) result = probeLayout(500 + 500 - got[0], 844 + 844 - got[1]);
+  assert.equal(result.size.split('x')[0], '500', 'could not get the viewport width');
+  assert.deepEqual(result.problems, [], 'viewport ' + result.size);
+});
