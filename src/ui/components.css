@@ -845,3 +845,14 @@ a.btn { text-decoration: none; }
 .month-cal th { color: var(--color-muted); font-weight: 500; padding: 0 var(--space-1); }
 .month-cal__day { text-align: center; padding: 2px; min-width: 1.75em; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
 .month-cal__day.is-mark { background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+
+/* UUID parts: each field of a UUID in its own colour, with a legend (uuid) */
+.uuid-parts { display: block; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-soft); border-radius: var(--radius-md); background: var(--color-surface-2); font-family: var(--font-mono); font-size: var(--text-lg); overflow-wrap: anywhere; }
+.uuid-part--sep { color: var(--color-muted); }
+.uuid-part--time { color: var(--color-code-num); font-weight: 600; }
+.uuid-part--version { color: var(--color-code-kw); font-weight: 700; }
+.uuid-part--variant { color: var(--color-code-fn); font-weight: 700; }
+.uuid-part--node { color: var(--color-code-str); }
+.uuid-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: var(--text-sm); }
+.uuid-legend__item::before { content: ""; display: inline-block; width: 0.75em; height: 0.75em; margin-right: var(--space-1); border-radius: 2px; background: currentColor; }
+.uuid-legend__item.uuid-part--random { color: var(--color-text); }
