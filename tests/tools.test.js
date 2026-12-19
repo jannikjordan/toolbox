@@ -198,3 +198,13 @@ test('uuid: anatomy marks time, version and variant', () => {
   const v1 = u.anatomy(u.inspect('c232ab00-9414-11ec-b3c8-9f6bdeced846'));
   assert.deepEqual(v1[v1.length - 1], ['node', '9f6bdeced846']);
 });
+
+test('lines: changes marks empty, duplicate and trimmed lines', () => {
+  const l = Toolbox.get('lines').logic;
+  const opts = { trim: true, removeEmpty: true, unique: true };
+  const c = l.changes('  banana\napple\n\napple\nApple', opts);
+  assert.deepEqual(c.lines.map((x) => x.status), ['trimmed', 'kept', 'empty', 'duplicate', 'kept']);
+  assert.equal(l.changeSummary(c), '2 removed, 1 trimmed');
+  assert.equal(l.changes('a\nA', Object.assign({ ignoreCase: true }, opts)).removed.duplicate, 1);
+  assert.equal(l.changeSummary(l.changes('a\nb', opts)), 'Nothing removed');
+});

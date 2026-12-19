@@ -59,6 +59,40 @@
     return { text: lines.join('\n'), count: lines.length };
   }
 
+  /*
+   * What Clean up does to each input line, in input order: kept, trimmed (kept, spaces removed),
+   * empty or duplicate (both removed). Sorting and reversing do not drop lines, so they are left out.
+   */
+  function changes(text, opts) {
+    var o = opts || {};
+    if (text === '') return { lines: [], removed: { empty: 0, duplicate: 0 }, trimmed: 0 };
+    var key = function (l) { return o.ignoreCase ? l.toLowerCase() : l; };
+    var seen = {};
+    var out = { lines: [], removed: { empty: 0, duplicate: 0 }, trimmed: 0 };
+    splitLines(text).forEach(function (raw) {
+      var line = o.trim ? raw.trim() : raw;
+      var status = line !== raw ? 'trimmed' : 'kept';
+      if (o.removeEmpty && line.trim() === '') status = 'empty';
+      else if (o.unique || o.count) {
+        var k = key(line);
+        if (seen[k]) status = 'duplicate';
+        seen[k] = true;
+      }
+      if (status === 'empty' || status === 'duplicate') out.removed[status]++;
+      if (status === 'trimmed') out.trimmed++;
+      out.lines.push({ line: raw, status: status });
+    });
+    return out;
+  }
+
+  /* Short note for the panel header, like "3 removed, 1 trimmed". */
+  function changeSummary(c) {
+    var removed = c.removed.duplicate + c.removed.empty;
+    var text = removed ? removed + ' removed' : 'Nothing removed';
+    if (c.trimmed) text += ', ' + c.trimmed + ' trimmed';
+    return text;
+  }
+
   var DEFAULTS = {
     prefix: '', suffix: '', separator: '',
     firstOn: false, firstPrefix: '', firstSuffix: '',
@@ -131,11 +165,27 @@
           check('reverse', 'Reverse'), check('count', 'Count duplicates')
         ])
       ]));
+      var changeView = ui.codeView({ ariaLabel: 'What changed', placeholder: 'Removed and trimmed lines are marked here' });
+      var changePanel = ui.panel({ title: 'Changes', fill: true, body: changeView });
+      var MARK = { kept: null, trimmed: 'line-trim', empty: 'line-del', duplicate: 'line-del' };
+      function showChanges(text) {
+        var c = changes(text, opts);
+        changePanel.setMeta(text ? changeSummary(c) : '');
+        if (!text) { changeView.value = ''; return; }
+        var tokens = [];
+        c.lines.forEach(function (l, i) {
+          if (i) tokens.push([null, '\n']);
+          tokens.push([MARK[l.status], l.status === 'empty' && l.line.trim() === '' ? '(empty line)' : l.line]);
+        });
+        changeView.setTokens(tokens);
+      }
       io = ui.textIO(container, {
+        between: changePanel.el,
         placeholder: 'One item per line',
         example: '  banana\napple\n\ncherry\napple\nbanana  \ndate',
         noWrap: true,
         transform: function (text) {
+          showChanges(text);
           var result = apply(text, opts);
           return { ok: true, value: result.text };
         }
@@ -221,7 +271,7 @@
     icon: 'list-filter',
     description: 'Sort lines, remove duplicates, or add text around each line.',
     keywords: ['line tools', 'line wrapper', 'clean up lines', 'wrap every line', 'sort', 'unique', 'dedupe', 'duplicates', 'distinct', 'empty lines', 'trim', 'reverse', 'count', 'lines', 'prefix', 'suffix', 'sql', 'in', 'quote', 'join', 'list', 'comma', 'wrap', 'remove duplicates', 'doppelte', 'sortieren', 'zeilen', 'leerzeilen', 'komma', 'anführungszeichen'],
-    logic: { apply: apply, wrap: wrap, preset: preset },
+    logic: { apply: apply, changes: changes, changeSummary: changeSummary, wrap: wrap, preset: preset },
     render: function (container, ui) {
       var store = global.Toolbox.storage;
       var kind = store.read('lines.kind', 'clean');
