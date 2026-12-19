@@ -51,3 +51,22 @@ test('pdf: merge, reorder and rotate pages', async () => {
 test('pdf: broken files give a clear error', async () => {
   await assert.rejects(pdf.load(new TextEncoder().encode('not a pdf')), /not a readable PDF/);
 });
+
+test('pdf: move a page and fit previews', () => {
+  assert.deepEqual(pdf.moveItem(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(pdf.moveItem(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+  assert.deepEqual(pdf.moveItem(['a', 'b'], 0, 9), ['b', 'a']);
+  assert.deepEqual(pdf.moveItem(['a', 'b'], 5, 0), ['a', 'b']);
+  assert.equal(pdf.fitScale(595, 842, 421), 0.5);
+  assert.equal(pdf.fitScale(842, 595, 421), 0.5);
+  assert.equal(pdf.fitScale(0, 0, 100), 1);
+});
+
+test('pdf: preview renderer files are vendored as plain scripts', () => {
+  const fs = require('node:fs');
+  for (const rel of pdf.PDFJS_FILES) {
+    const text = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(!/^\s*(import|export)\s/m.test(text.slice(0, 2000)) && !/export\s*\{[^}]*\}\s*;?\s*$/.test(text), rel + ' must not be an ES module');
+  }
+  assert.ok(fs.existsSync(path.join(root, 'src/vendor/pdfjs/LICENSE')), 'pdf.js licence missing');
+});

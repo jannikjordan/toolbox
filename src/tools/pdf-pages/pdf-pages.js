@@ -1,7 +1,8 @@
 /*
  * PDF pages: merge files, pick, reorder and rotate pages, split into parts. Uses pdf-lib
  * in the browser; files are read with FileReader and never uploaded.
- * No page previews: pdf.js, the usual renderer, ships only as ES modules, which file:// blocks.
+ * Page previews come from pdf.js (src/vendor/pdfjs), rewrapped as plain scripts and loaded only when
+ * this tool opens. It runs without a web worker, so it works on file://.
  */
 (function (global) {
   'use strict';
@@ -92,6 +93,32 @@
     });
   }
 
+  /* Move one item of list from index from to index to (both 0-based); returns a new array. */
+  function moveItem(list, from, to) {
+    var out = list.slice();
+    if (from < 0 || from >= out.length) return out;
+    var item = out.splice(from, 1)[0];
+    out.splice(Math.max(0, Math.min(to, out.length)), 0, item);
+    return out;
+  }
+
+  /* Scale that fits a width x height page into a box x box square (preview canvas). */
+  function fitScale(width, height, box) {
+    if (!(width > 0) || !(height > 0)) return 1;
+    return box / Math.max(width, height);
+  }
+
+  var PDFJS_FILES = ['src/vendor/pdfjs/pdf.worker.min.js', 'src/vendor/pdfjs/pdf.min.js'];
+  var THUMB_BOX = 360; // canvas pixels for the long side: sharp at about 180 CSS px on a 2x screen
+
+  /* The worker file goes first: with window.pdfjsWorker set, pdf.js runs in the page instead of a worker. */
+  function loadRenderer(ui) {
+    return ui.loadScript(PDFJS_FILES[0]).then(function () { return ui.loadScript(PDFJS_FILES[1]); }).then(function () {
+      if (!global.pdfjsLib) throw new Error('pdf.js did not load');
+      return global.pdfjsLib;
+    });
+  }
+
   function baseName(name) {
     return String(name || 'document').replace(/\.pdf$/i, '') || 'document';
   }
@@ -113,17 +140,22 @@
     icon: 'files',
     description: 'Combine PDFs, reorder, rotate or split their pages.',
     keywords: ['pdf pages', 'pdf', 'merge', 'combine', 'join', 'split', 'extract', 'rotate', 'pages', 'reorder', 'delete pages', 'zusammenfügen', 'teilen', 'drehen', 'seiten', 'sortieren', 'löschen'],
-    logic: { parseRanges: parseRanges, paperLabel: paperLabel, normRotation: normRotation, load: load, build: build },
+    logic: { parseRanges: parseRanges, paperLabel: paperLabel, normRotation: normRotation, moveItem: moveItem, fitScale: fitScale, load: load, build: build, PDFJS_FILES: PDFJS_FILES },
     render: function (container, ui) {
       var h = ui.h;
       var files = [];
       var pages = [];
       var nextId = 1;
       var busy = false;
+      var alive = true;
+      var thumbs = {};
+      var renderQueue = Promise.resolve();
+      var dragFrom = -1;
 
       var msg = h('p', { class: 'muted' }, 'Drop one or more PDFs to start.');
       var fileList = h('ul', { class: 'item-list' });
-      var pageList = h('ol', { class: 'item-list item-list--numbered' });
+      var pageGrid = h('ol', { class: 'page-grid', 'aria-label': 'Pages' });
+      var emptyPages = h('p', { class: 'muted' }, 'Page previews show up here.');
       var ranges = ui.textField({ label: 'Split into parts (page ranges)', placeholder: '1-3, 4-6, 7-' });
 
       function show(text, isError) {
@@ -143,13 +175,130 @@
         return ui.iconButton({ label: label, icon: name, size: 'sm', onClick: onClick });
       }
 
-      function move(i, delta) {
-        var j = i + delta;
-        if (j < 0 || j >= pages.length) return;
-        var tmp = pages[i];
-        pages[i] = pages[j];
-        pages[j] = tmp;
+      function moveTo(from, to) {
+        if (to < 0 || to >= pages.length || from === to) return;
+        pages = moveItem(pages, from, to);
         draw();
+        var card = pageGrid.children[to];
+        if (card) card.querySelector('.page-card__thumb').focus();
+      }
+
+      /* Shown rotation: the page's own rotation plus what the user added. */
+      function shownRotation(p) {
+        var own = fileOf(p).doc.getPage(p.index).getRotation().angle || 0;
+        return normRotation(own + p.rotate);
+      }
+
+      /*
+       * One preview per page and rotation, rendered once and kept, so redraws (reorder, select) only
+       * move existing canvases. Pages render one after another to keep the page responsive.
+       */
+      function thumbFor(p, f) {
+        var rotation = shownRotation(p);
+        var key = f.id + ':' + p.index + ':' + rotation;
+        if (thumbs[key]) return thumbs[key];
+        var box = h('span', { class: 'page-card__placeholder' }, f.view ? 'Rendering ...' : 'No preview');
+        var holder = h('span', { class: 'page-card__canvas' }, box);
+        thumbs[key] = holder;
+        if (!f.view) return holder;
+        renderQueue = renderQueue.then(function () {
+          if (!alive || !f.view) return null;
+          return f.view.then(function (view) {
+            if (!view) throw new Error('no preview');
+            return view.getPage(p.index + 1);
+          }).then(function (page) {
+            var base = page.getViewport({ scale: 1, rotation: rotation });
+            var viewport = page.getViewport({ scale: fitScale(base.width, base.height, THUMB_BOX), rotation: rotation });
+            var canvas = h('canvas', { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height), 'aria-hidden': 'true' });
+            return page.render({ canvas: canvas, canvasContext: canvas.getContext('2d'), viewport: viewport }).promise.then(function () {
+              holder.textContent = '';
+              holder.appendChild(canvas);
+            });
+          }).catch(function () {
+            box.textContent = 'No preview';
+          });
+        });
+        return holder;
+      }
+
+      function openView(entry, bytes) {
+        // pdf.js takes ownership of the buffer it gets, so it gets its own copy.
+        entry.view = loadRenderer(ui).then(function (pdfjsLib) {
+          return pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)), isEvalSupported: false, verbosity: 0 }).promise;
+        }).catch(function () { return null; });
+      }
+
+      function closeView(entry) {
+        if (entry.view) entry.view.then(function (view) { if (view) view.destroy(); });
+        entry.view = null;
+      }
+
+      function clearDropMarks() {
+        Array.prototype.forEach.call(pageGrid.children, function (li) { li.classList.remove('is-drop-before', 'is-drop-after'); });
+      }
+
+      /* Drop position: before or after the card under the pointer, by which half it is in. */
+      function dropIndex(li, i, event) {
+        var rect = li.getBoundingClientRect();
+        var after = event.clientX > rect.left + rect.width / 2;
+        return { after: after, index: i + (after ? 1 : 0) };
+      }
+
+      function pageCard(p, i) {
+        var f = fileOf(p);
+        var size = f.doc.getPage(p.index).getSize();
+        var turned = shownRotation(p) % 180 !== 0;
+        var name = (files.length > 1 ? f.name + ', page ' : 'Page ') + (p.index + 1);
+        var check = ui.checkbox({
+          label: name,
+          checked: p.include,
+          onChange: function (v) { p.include = v; summary(); }
+        });
+        var thumb = h('button', {
+          type: 'button', class: 'page-card__thumb', title: name + '. Click to include or leave out, drag to reorder.',
+          'aria-label': name + (p.include ? ', included' : ', left out') + '. Press to toggle.',
+          onClick: function () { p.include = !p.include; draw(); }
+        }, thumbFor(p, f));
+        var li = h('li', {
+          class: 'page-card' + (p.include ? '' : ' is-off'), draggable: 'true',
+          onDragstart: function (event) {
+            dragFrom = i;
+            li.classList.add('is-dragging');
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', String(i));
+          },
+          onDragend: function () { dragFrom = -1; li.classList.remove('is-dragging'); clearDropMarks(); },
+          onDragover: function (event) {
+            if (dragFrom < 0) return;
+            event.preventDefault();
+            var spot = dropIndex(li, i, event);
+            clearDropMarks();
+            li.classList.add(spot.after ? 'is-drop-after' : 'is-drop-before');
+          },
+          onDrop: function (event) {
+            if (dragFrom < 0) return;
+            event.preventDefault();
+            var to = dropIndex(li, i, event).index;
+            var from = dragFrom;
+            dragFrom = -1;
+            moveTo(from, to > from ? to - 1 : to);
+          }
+        }, [
+          thumb,
+          h('div', { class: 'page-card__meta' }, [
+            h('span', { class: 'muted', title: 'Position in the output' }, String(i + 1)),
+            check.el
+          ]),
+          h('div', { class: 'page-card__meta' }, h('span', { class: 'page-card__size' },
+            paperLabel(turned ? size.height : size.width, turned ? size.width : size.height) + (p.rotate ? ', turned ' + p.rotate + '°' : ''))),
+          h('div', { class: 'page-card__actions' }, [
+            iconBtn('Rotate left', 'rotate-ccw', function () { p.rotate = normRotation(p.rotate - 90); draw(); }),
+            iconBtn('Rotate right', 'rotate-cw', function () { p.rotate = normRotation(p.rotate + 90); draw(); }),
+            iconBtn('Move earlier', 'arrow-left', function () { moveTo(i, i - 1); }),
+            iconBtn('Move later', 'arrow-right', function () { moveTo(i, i + 1); })
+          ])
+        ]);
+        return li;
       }
 
       function draw() {
@@ -162,31 +311,14 @@
             iconBtn('Remove ' + f.name, 'trash', function () {
               files = files.filter(function (x) { return x !== f; });
               pages = pages.filter(function (p) { return p.fileId !== f.id; });
+              closeView(f);
               draw();
             })
           ]));
         });
-        pageList.textContent = '';
-        pages.forEach(function (p, i) {
-          var f = fileOf(p);
-          var size = f.doc.getPage(p.index).getSize();
-          var own = f.doc.getPage(p.index).getRotation().angle || 0;
-          var turned = normRotation(own + p.rotate) % 180 !== 0;
-          var check = ui.checkbox({
-            label: (files.length > 1 ? f.name + ', page ' : 'Page ') + (p.index + 1),
-            checked: p.include,
-            onChange: function (v) { p.include = v; summary(); }
-          });
-          pageList.appendChild(h('li', { class: 'item-list__row' + (p.include ? '' : ' is-off') }, [
-            h('span', { class: 'item-list__main' }, check.el),
-            h('span', { class: 'muted' }, paperLabel(turned ? size.height : size.width, turned ? size.width : size.height) +
-              (p.rotate ? ', turned ' + p.rotate + '°' : '')),
-            iconBtn('Rotate left', 'rotate-ccw', function () { p.rotate = normRotation(p.rotate - 90); draw(); }),
-            iconBtn('Rotate right', 'rotate-cw', function () { p.rotate = normRotation(p.rotate + 90); draw(); }),
-            iconBtn('Move up', 'arrow-up', function () { move(i, -1); }),
-            iconBtn('Move down', 'arrow-down', function () { move(i, 1); })
-          ]));
-        });
+        pageGrid.textContent = '';
+        pages.forEach(function (p, i) { pageGrid.appendChild(pageCard(p, i)); });
+        emptyPages.hidden = pages.length > 0;
         actions.hidden = !pages.length;
         summary();
       }
@@ -194,19 +326,23 @@
       function summary() {
         var n = selected().length;
         pagePanel.setMeta(pages.length ? n + ' of ' + pages.length + ' pages selected' : '');
-        Array.prototype.forEach.call(pageList.children, function (li, i) {
+        Array.prototype.forEach.call(pageGrid.children, function (li, i) {
           li.classList.toggle('is-off', !pages[i].include);
         });
-        if (!busy && files.length) show('Output keeps the order and rotation shown above.');
+        if (!busy && files.length) show('Output keeps the order and rotation shown. Drag pages to reorder.');
       }
 
       function addFile(file) {
         busy = true;
         show('Reading ' + file.name + ' ...');
-        readBytes(file).then(load).then(function (doc) {
-          var entry = { id: nextId++, name: file.name, doc: doc };
+        readBytes(file).then(function (bytes) {
+          return load(bytes).then(function (doc) { return { doc: doc, bytes: bytes }; });
+        }).then(function (read) {
+          if (!alive) return;
+          var entry = { id: nextId++, name: file.name, doc: read.doc };
+          openView(entry, read.bytes);
           files.push(entry);
-          for (var i = 0; i < doc.getPageCount(); i++) pages.push({ fileId: entry.id, index: i, rotate: 0, include: true });
+          for (var i = 0; i < read.doc.getPageCount(); i++) pages.push({ fileId: entry.id, index: i, rotate: 0, include: true });
           busy = false;
           draw();
         }).catch(function (err) {
@@ -307,7 +443,7 @@
 
       var filePanel = ui.panel({ title: 'Files', padded: true, body: [zone.el, fileList, actions, msg] });
       var pagePanel = ui.panel({
-        title: 'Pages', padded: true, body: pageList,
+        title: 'Pages', padded: true, body: [emptyPages, pageGrid],
         actions: ui.toolbar([
           ui.button({ label: 'All', variant: 'ghost', size: 'sm', onClick: function () { setAll(true); } }),
           ui.button({ label: 'None', variant: 'ghost', size: 'sm', onClick: function () { setAll(false); } }),
@@ -319,7 +455,11 @@
       });
       container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [filePanel.el, pagePanel.el]));
       draw();
-      return zone.destroy;
+      return function () {
+        alive = false;
+        files.forEach(closeView);
+        zone.destroy();
+      };
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
