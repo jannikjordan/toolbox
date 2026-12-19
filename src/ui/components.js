@@ -196,9 +196,7 @@
     input.addEventListener('change', function () {
       var file = input.files && input.files[0];
       if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function () { opts.onText(String(reader.result), file); };
-      reader.readAsText(file);
+      readText(file, opts.onText);
       input.value = '';
     });
     var btn = button({ label: opts.label || 'Open file', variant: opts.variant || 'secondary', size: opts.size, onClick: function () { input.click(); } });
@@ -601,7 +599,82 @@
     }));
   }
 
+  /* Files a text box can load: text types, or a known text extension when the browser gives no type. */
+  var TEXT_EXT = /\.(txt|text|md|markdown|csv|tsv|json|jsonc|ya?ml|xml|sql|eml|log|ini|conf|cfg|toml|env|html?|css|js|ts|sh|ps1|py)$/i;
+  function isTextFile(file) {
+    return /^text\/|json|xml|yaml|csv|sql|rfc822|javascript/.test(file.type || '') || TEXT_EXT.test(file.name || '');
+  }
+
+  function readText(file, onText) {
+    var reader = new FileReader();
+    reader.onload = function () { onText(String(reader.result), file); };
+    reader.readAsText(file);
+  }
+
+  function hasFiles(event) {
+    var types = event.dataTransfer && event.dataTransfer.types;
+    return !!types && Array.prototype.indexOf.call(types, 'Files') !== -1;
+  }
+
+  /*
+   * A text file dropped on el is read and handed to onText(text, file), instead of the browser
+   * leaving the page to open it. Other files are ignored.
+   */
+  function acceptTextDrop(el, onText) {
+    el.addEventListener('dragover', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      el.classList.add('is-dragover');
+    });
+    el.addEventListener('dragleave', function () { el.classList.remove('is-dragover'); });
+    el.addEventListener('drop', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      el.classList.remove('is-dragover');
+      var file = event.dataTransfer.files[0];
+      if (file && isTextFile(file)) readText(file, onText);
+    });
+  }
+
+  /*
+   * Editable boxes take dropped text files. Default: the text replaces the value and fires input,
+   * so the tool updates as if it was typed. opts.onFileText overrides that, dropFiles: false turns it off.
+   */
   function textarea(opts) {
+    var el = textareaEl(opts);
+    if (!opts.readonly && opts.dropFiles !== false) {
+      acceptTextDrop(el, opts.onFileText || function (text) {
+        el.value = text;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    return el;
+  }
+
+  /*
+   * Toggle soft wrap for code boxes that start unwrapped (noWrap). One choice for all tools,
+   * remembered, because people want long lines either always visible or never broken.
+   */
+  function wrapToggle(areas) {
+    var store = global.Toolbox.storage;
+    var on = store ? !!store.read('ui.wrap', false) : false;
+    var btn = iconButton({ label: 'Wrap long lines', icon: 'text-wrap', size: 'sm', toggle: true, onClick: function () {
+      on = !on;
+      if (store) store.write('ui.wrap', on);
+      apply();
+    } });
+    function apply() {
+      btn.setAttribute('aria-pressed', String(on));
+      areas.forEach(function (area) {
+        if (on) area.removeAttribute('wrap');
+        else area.setAttribute('wrap', 'off');
+      });
+    }
+    apply();
+    return btn;
+  }
+
+  function textareaEl(opts) {
     return h('textarea', {
       id: opts.id || nextId('text'),
       class: 'textarea' + (opts.readonly ? ' textarea--readonly' : '') + (opts.small ? ' textarea--sm' : ''),
@@ -668,7 +741,8 @@
     }) : null;
     var inPanel = panel({
       title: opts.inputLabel || 'Input', labelFor: inputId, fill: true, body: input,
-      actions: [exampleButton, button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })]
+      actions: [exampleButton, opts.noWrap ? wrapToggle([input, output]) : null,
+        button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { input.value = ''; update(); input.focus(); } })]
     });
     var outPanel = panel({
       title: opts.outputLabel || 'Output', fill: true, body: output,
@@ -694,7 +768,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

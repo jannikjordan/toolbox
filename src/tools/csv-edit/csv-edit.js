@@ -200,7 +200,7 @@
       var state = { rows: [], delimiter: ',', fileName: 'table.csv', sortCol: -1, sortDir: 'asc' };
       var timers = { source: null, table: null };
       var message = h('p', { class: 'muted', role: 'status' });
-      var source = ui.textarea({ placeholder: 'Paste or type CSV, or open a file', noWrap: true, ariaLabel: 'CSV source', onInput: function () {
+      var source = ui.textarea({ placeholder: 'Paste or type CSV, drop or open a file', noWrap: true, ariaLabel: 'CSV source', onFileText: function (text, file) { openText(text, file); }, onInput: function () {
         clearTimeout(timers.source);
         timers.source = setTimeout(readSource, 150);
       } });
@@ -347,15 +347,17 @@
       } });
       var bom = ui.checkbox({ label: 'Excel friendly (BOM)', checked: prefs.bom, onChange: function (value) { prefs.bom = value; savePrefs(); } });
 
+      function openText(text, file) {
+        state.fileName = file.name.replace(/\.(tsv|txt)$/i, '.csv');
+        source.value = text;
+        readSource();
+      }
+
       var sourcePanel = ui.panel({
         title: 'CSV source',
         fill: true,
         actions: ui.toolbar([
-          ui.fileButton({ label: 'Open file', accept: '.csv,.tsv,.txt,text/csv', size: 'sm', onText: function (text, file) {
-            state.fileName = file.name.replace(/\.(tsv|txt)$/i, '.csv');
-            source.value = text;
-            readSource();
-          } }),
+          ui.fileButton({ label: 'Open file', accept: '.csv,.tsv,.txt,text/csv', size: 'sm', onText: openText }),
           ui.button({ label: 'Clear', variant: 'ghost', size: 'sm', onClick: function () { source.value = ''; readSource(); source.focus(); } })
         ]),
         body: source

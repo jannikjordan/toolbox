@@ -104,7 +104,7 @@
       var runId = 0;
       var timer = null;
 
-      var text = ui.textarea({ small: true, ariaLabel: 'Text to hash', placeholder: 'Type or paste text, or drop a file below', onInput: function () {
+      var text = ui.textarea({ small: true, dropFiles: false, ariaLabel: 'Text to hash', placeholder: 'Type or paste text, or drop a file below', onInput: function () {
         source = null;
         clearTimeout(timer);
         timer = setTimeout(function () { run(utf8(text.value)); }, 150);
