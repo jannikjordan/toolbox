@@ -32,3 +32,16 @@ test('image-resize: formats and names', () => {
   assert.equal(img.formatBytes(2048), '2.0 KB');
   assert.equal(img.formatBytes(3 * 1024 * 1024), '3.0 MB');
 });
+
+test('image-resize: drag handles', () => {
+  const now = { width: 960, height: 540 };
+  assert.deepEqual(img.dragSize(original, 'e', { x: 480.4, y: 9999 }, now, false), { width: 480, height: 540 });
+  assert.deepEqual(img.dragSize(original, 's', { x: 9999, y: 100 }, now, false), { width: 960, height: 100 });
+  assert.deepEqual(img.dragSize(original, 'se', { x: 640, y: 480 }, now, false), { width: 640, height: 480 });
+  assert.deepEqual(img.dragSize(original, 'e', { x: 480, y: 0 }, now, true), { width: 480, height: 270 });
+  assert.deepEqual(img.dragSize(original, 's', { x: 0, y: 270 }, now, true), { width: 480, height: 270 });
+  // corner with keep follows the side that moved further
+  assert.deepEqual(img.dragSize(original, 'se', { x: 1920, y: 100 }, now, true), { width: 1920, height: 1080 });
+  assert.deepEqual(img.dragSize(original, 'se', { x: 100, y: 1080 }, now, true), { width: 1920, height: 1080 });
+  assert.deepEqual(img.dragSize(original, 'se', { x: -50, y: -50 }, now, false), { width: 1, height: 1 });
+});

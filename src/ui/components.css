@@ -513,6 +513,19 @@ a.btn { text-decoration: none; }
 .image-preview--pixel canvas, .image-preview--pixel img { image-rendering: pixelated; }
 .image-preview--thumb canvas, .image-preview--thumb img { max-height: 200px; }
 
+/* Resize frame: picture with drag handles (SVG, sizes come from its viewBox) */
+.resize-frame { display: block; flex: 1 1 auto; width: 100%; min-height: 240px; padding: var(--space-2); border: 1px solid var(--color-border-soft); border-radius: var(--radius-md); background: var(--color-surface-2); overflow: visible; }
+.resize-frame[hidden] { display: none; }
+.resize-frame__original { fill: none; stroke: var(--color-muted); stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.resize-frame__outline { fill: none; stroke: var(--color-accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.resize-frame__handle { fill: var(--color-accent); stroke: var(--color-surface); stroke-width: 2; vector-effect: non-scaling-stroke; touch-action: none; }
+.resize-frame__handle--e { cursor: ew-resize; }
+.resize-frame__handle--s { cursor: ns-resize; }
+.resize-frame__handle--se { cursor: nwse-resize; }
+.resize-frame__handle:focus { outline: none; }
+.resize-frame__handle:focus-visible { stroke: var(--color-text); stroke-width: 3; }
+.resize-frame.is-dragging { cursor: grabbing; user-select: none; }
+
 /* Cron: plain words summary and run list */
 .cron-summary { margin: 0; font-size: var(--text-lg); font-weight: 600; }
 .cron-summary:empty { display: none; }

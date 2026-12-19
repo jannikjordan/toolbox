@@ -450,6 +450,141 @@
     return { el: el, layout: layout, columns: function () { return lastCount; } };
   }
 
+  /*
+   * Resizable picture: shows an image at a size on a fixed scale, with the original size as a dashed
+   * outline, and handles on the right edge, bottom edge and corner to drag a new size.
+   * Built as one SVG with a viewBox, so sizes are attributes, never inline styles.
+   * opts: label (for screen readers), onDrag(handle, point) where handle is 'e', 's' or 'se' and point is
+   * the pointer in image pixels; onKey(dx, dy) for arrow keys on the corner handle.
+   * Returns { el, set(original, size, src), destroy }.
+   */
+  function resizeFrame(opts) {
+    var svg = svgNode('svg', { class: 'resize-frame', preserveAspectRatio: 'xMinYMin meet', role: 'group', 'aria-label': opts.label || 'Resize' });
+    var ghost = svgNode('rect', { class: 'resize-frame__original' });
+    var image = svgNode('image', { class: 'resize-frame__image', preserveAspectRatio: 'none' });
+    var outline = svgNode('rect', { class: 'resize-frame__outline' });
+    var handles = {
+      e: svgNode('rect', { class: 'resize-frame__handle resize-frame__handle--e' }),
+      s: svgNode('rect', { class: 'resize-frame__handle resize-frame__handle--s' }),
+      se: svgNode('rect', {
+        class: 'resize-frame__handle resize-frame__handle--se', tabindex: '0', role: 'button',
+        'aria-label': 'Drag or use the arrow keys to resize. Shift moves 10 pixels.'
+      })
+    };
+    [image, ghost, outline, handles.e, handles.s, handles.se].forEach(function (node) { svg.appendChild(node); });
+    svg.hidden = true;
+
+    var view = { width: 1, height: 1 };
+    var shown = null;
+    var dragging = null;
+    var observer = null;
+
+    function svgNode(tag, attrs) {
+      var node = document.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+      return node;
+    }
+
+    function box(node, x, y, w, hgt) {
+      node.setAttribute('x', x);
+      node.setAttribute('y', y);
+      node.setAttribute('width', Math.max(0, w));
+      node.setAttribute('height', Math.max(0, hgt));
+    }
+
+    /* Image pixels per screen pixel, so handles keep the same size on screen at any zoom. */
+    function unit() {
+      var ctm = svg.getScreenCTM && svg.getScreenCTM();
+      return ctm && ctm.a ? 1 / ctm.a : 1;
+    }
+
+    function draw() {
+      if (!shown) return;
+      var w = shown.size.width;
+      var hgt = shown.size.height;
+      var u = unit();
+      var grip = 14 * u;
+      var thin = 6 * u;
+      box(ghost, 0, 0, shown.original.width, shown.original.height);
+      box(image, 0, 0, w, hgt);
+      box(outline, 0, 0, w, hgt);
+      box(handles.e, w - thin / 2, hgt / 2 - grip, thin, grip * 2);
+      box(handles.s, w / 2 - grip, hgt - thin / 2, grip * 2, thin);
+      box(handles.se, w - grip / 2, hgt - grip / 2, grip, grip);
+    }
+
+    /* Room around the bigger of original and new size, kept still while dragging so the scale does not jump. */
+    function fitView() {
+      if (dragging) return;
+      var w = Math.max(shown.original.width, shown.size.width) * 1.25;
+      var hgt = Math.max(shown.original.height, shown.size.height) * 1.25;
+      if (w === view.width && hgt === view.height) return;
+      view = { width: w, height: hgt };
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + hgt);
+    }
+
+    function pointFor(e) {
+      var ctm = svg.getScreenCTM();
+      if (!ctm) return null;
+      var p = svg.createSVGPoint();
+      p.x = e.clientX;
+      p.y = e.clientY;
+      p = p.matrixTransform(ctm.inverse());
+      return { x: p.x, y: p.y };
+    }
+
+    Object.keys(handles).forEach(function (name) {
+      var node = handles[name];
+      node.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        dragging = name;
+        node.setPointerCapture(e.pointerId);
+        if (node.hasAttribute('tabindex')) node.focus(); // preventDefault above skips the usual focus on click
+        svg.classList.add('is-dragging');
+      });
+      node.addEventListener('pointermove', function (e) {
+        if (dragging !== name) return;
+        var point = pointFor(e);
+        if (point) opts.onDrag(name, point);
+      });
+      function stop() {
+        if (dragging !== name) return;
+        dragging = null;
+        svg.classList.remove('is-dragging');
+        fitView();
+        draw();
+      }
+      node.addEventListener('pointerup', stop);
+      node.addEventListener('pointercancel', stop);
+    });
+
+    handles.se.addEventListener('keydown', function (e) {
+      var step = e.shiftKey ? 10 : 1;
+      var moves = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] };
+      if (!moves[e.key] || !opts.onKey) return;
+      e.preventDefault();
+      opts.onKey(moves[e.key][0], moves[e.key][1]);
+    });
+
+    if (global.ResizeObserver) {
+      observer = new global.ResizeObserver(draw);
+      observer.observe(svg);
+    }
+
+    return {
+      el: svg,
+      set: function (original, size, src) {
+        shown = { original: original, size: size };
+        if (src && image.getAttribute('href') !== src) image.setAttribute('href', src);
+        svg.hidden = false;
+        fitView();
+        draw();
+      },
+      destroy: function () { if (observer) observer.disconnect(); }
+    };
+  }
+
   /* Placeholder for an area with nothing in it yet: a short hint and optional actions. Returns the element. */
   function emptyState(opts) {
     return h('div', { class: 'empty-state' }, [h('p', { class: 'empty-state__text' }, opts.text), opts.actions || null]);
@@ -558,7 +693,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);
