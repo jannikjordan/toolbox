@@ -177,3 +177,11 @@ test('base64 decode shows files instead of text', () => {
   assert.ok(svg.text.startsWith('<?xml'));
   assert.equal(dataUrl('image/png', new Uint8Array([1, 2, 3])), 'data:image/png;base64,AQID');
 });
+
+test('password: rough time to guess', () => {
+  const { crackTime } = logic('password');
+  assert.equal(crackTime(20), 'less than a second');
+  assert.equal(crackTime(40), '55 seconds');
+  assert.match(crackTime(64), /years/);
+  assert.equal(crackTime(140), 'longer than the universe is old');
+});
