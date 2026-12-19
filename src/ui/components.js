@@ -743,6 +743,21 @@
     return { el: el, setMeta: function (text) { meta.textContent = text; } };
   }
 
+  /*
+   * Month calendar. weeks is a list of 7-day rows (Monday first) with day numbers or null for padding.
+   * mark is the day to highlight.
+   */
+  function monthCalendar(opts) {
+    var head = h('tr', {}, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(function (d) { return h('th', { scope: 'col' }, d); }));
+    var rows = opts.weeks.map(function (week) {
+      return h('tr', {}, week.map(function (day) {
+        var cls = 'month-cal__day' + (day === null ? ' is-empty' : '') + (day === opts.mark ? ' is-mark' : '');
+        return h('td', { class: cls, 'aria-current': day === opts.mark ? 'date' : null }, day === null ? '' : String(day));
+      }));
+    });
+    return h('table', { class: 'month-cal' }, [h('caption', { class: 'month-cal__title' }, opts.title), h('thead', {}, head), h('tbody', {}, rows)]);
+  }
+
   function toolbar(children) {
     return h('div', { class: 'toolbar' }, children);
   }
@@ -908,7 +923,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, codeView: codeView, jsonTree: jsonTree, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, codeView: codeView, jsonTree: jsonTree, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, monthCalendar: monthCalendar, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, meter: meter, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);

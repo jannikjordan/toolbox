@@ -49,3 +49,13 @@ test('timestamp: formats, week and relative time', () => {
   assert.deepEqual(ts.isoWeek(new Date(2027, 0, 1)), { year: 2026, week: 53 });
   assert.equal(ts.relative(new Date(0), new Date(30000)), '30 seconds ago');
 });
+
+test('timestamp: month weeks start on Monday and are padded', () => {
+  const dec = ts.monthWeeks(2026, 11); // 1 Dec 2026 is a Tuesday
+  assert.deepEqual(dec[0], [null, 1, 2, 3, 4, 5, 6]);
+  assert.equal(dec[dec.length - 1].filter(Boolean).pop(), 31);
+  assert.ok(dec.every((w) => w.length === 7));
+  const feb = ts.monthWeeks(2027, 1); // 1 Feb 2027 is a Monday, 28 days
+  assert.equal(feb.length, 4);
+  assert.equal(feb[0][0], 1);
+});
