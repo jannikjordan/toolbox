@@ -108,16 +108,7 @@
     return box / Math.max(width, height);
   }
 
-  var PDFJS_FILES = ['src/vendor/pdfjs/pdf.worker.min.js', 'src/vendor/pdfjs/pdf.min.js'];
   var THUMB_BOX = 360; // canvas pixels for the long side: sharp at about 180 CSS px on a 2x screen
-
-  /* The worker file goes first: with window.pdfjsWorker set, pdf.js runs in the page instead of a worker. */
-  function loadRenderer(ui) {
-    return ui.loadScript(PDFJS_FILES[0]).then(function () { return ui.loadScript(PDFJS_FILES[1]); }).then(function () {
-      if (!global.pdfjsLib) throw new Error('pdf.js did not load');
-      return global.pdfjsLib;
-    });
-  }
 
   function baseName(name) {
     return String(name || 'document').replace(/\.pdf$/i, '') || 'document';
@@ -140,7 +131,7 @@
     icon: 'files',
     description: 'Combine PDFs, reorder, rotate or split their pages.',
     keywords: ['pdf pages', 'pdf', 'merge', 'combine', 'join', 'split', 'extract', 'rotate', 'pages', 'reorder', 'delete pages', 'zusammenfügen', 'teilen', 'drehen', 'seiten', 'sortieren', 'löschen'],
-    logic: { parseRanges: parseRanges, paperLabel: paperLabel, normRotation: normRotation, moveItem: moveItem, fitScale: fitScale, load: load, build: build, PDFJS_FILES: PDFJS_FILES },
+    logic: { parseRanges: parseRanges, paperLabel: paperLabel, normRotation: normRotation, moveItem: moveItem, fitScale: fitScale, load: load, build: build },
     render: function (container, ui) {
       var h = ui.h;
       var files = [];
@@ -222,14 +213,11 @@
       }
 
       function openView(entry, bytes) {
-        // pdf.js takes ownership of the buffer it gets, so it gets its own copy.
-        entry.view = loadRenderer(ui).then(function (pdfjsLib) {
-          return pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)), isEvalSupported: false, verbosity: 0 }).promise;
-        }).catch(function () { return null; });
+        entry.view = ui.openPdf(bytes).catch(function () { return null; });
       }
 
       function closeView(entry) {
-        if (entry.view) entry.view.then(function (view) { if (view) view.destroy(); });
+        if (entry.view) entry.view.then(function (view) { if (view) view.loadingTask.destroy(); });
         entry.view = null;
       }
 

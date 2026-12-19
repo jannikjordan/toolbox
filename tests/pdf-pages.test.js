@@ -64,7 +64,7 @@ test('pdf: move a page and fit previews', () => {
 
 test('pdf: preview renderer files are vendored as plain scripts', () => {
   const fs = require('node:fs');
-  for (const rel of pdf.PDFJS_FILES) {
+  for (const rel of ['src/vendor/pdfjs/pdf.worker.min.js', 'src/vendor/pdfjs/pdf.min.js']) {
     const text = fs.readFileSync(path.join(root, rel), 'utf8');
     assert.ok(!/^\s*(import|export)\s/m.test(text.slice(0, 2000)) && !/export\s*\{[^}]*\}\s*;?\s*$/.test(text), rel + ' must not be an ES module');
   }

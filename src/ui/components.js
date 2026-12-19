@@ -223,6 +223,46 @@
     return scripts[src];
   }
 
+  /*
+   * pdf.js (src/vendor/pdfjs), loaded on first use. The worker file goes first: with window.pdfjsWorker
+   * set, pdf.js runs in the page instead of a web worker, which file:// would block.
+   */
+  function pdfjs() {
+    return loadScript('src/vendor/pdfjs/pdf.worker.min.js').then(function () { return loadScript('src/vendor/pdfjs/pdf.min.js'); }).then(function () {
+      if (!global.pdfjsLib) throw new Error('pdf.js did not load');
+      return global.pdfjsLib;
+    });
+  }
+
+  /*
+   * Render page pageNumber (1-based) of a PDF (bytes) into a new canvas whose long side is box pixels.
+   * Resolves with the canvas; the document is closed afterwards.
+   */
+  /*
+   * Open a PDF (ArrayBuffer or Uint8Array) with pdf.js. pdf.js takes over the buffer it gets, so it
+   * gets a copy. Resolves with the document; close it with doc.loadingTask.destroy().
+   */
+  function openPdf(bytes) {
+    return pdfjs().then(function (lib) {
+      return lib.getDocument({ data: new Uint8Array(bytes).slice(), isEvalSupported: false, verbosity: 0 }).promise;
+    });
+  }
+
+  function renderPdfPage(bytes, pageNumber, box) {
+    return openPdf(bytes).then(function (doc) {
+      return doc.getPage(pageNumber).then(function (page) {
+        var base = page.getViewport({ scale: 1 });
+        var viewport = page.getViewport({ scale: box / Math.max(base.width, base.height) });
+        var canvas = h('canvas', { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
+        return page.render({ canvas: canvas, canvasContext: canvas.getContext('2d'), viewport: viewport }).promise.then(function () {
+          var pages = doc.numPages;
+          doc.loadingTask.destroy();
+          return { canvas: canvas, pages: pages };
+        });
+      });
+    });
+  }
+
   /* Save text or a Blob as a file without a server: a Blob URL on a temporary link. */
   function download(filename, data, mime) {
     var blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'text/plain;charset=utf-8' });
@@ -768,7 +808,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, pdfjs: pdfjs, openPdf: openPdf, renderPdfPage: renderPdfPage, wrapToggle: wrapToggle, acceptTextDrop: acceptTextDrop, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);
