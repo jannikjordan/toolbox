@@ -104,6 +104,20 @@
     return '';
   }
 
+  /* Weeks of a month (Monday first), padded with null, for the calendar. month is 0-11. */
+  function monthWeeks(year, month) {
+    var first = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
+    var days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    var cells = [];
+    var i;
+    for (i = 0; i < first; i++) cells.push(null);
+    for (i = 1; i <= days; i++) cells.push(i);
+    while (cells.length % 7) cells.push(null);
+    var weeks = [];
+    for (i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    return weeks;
+  }
+
   function inZone(date, zone) {
     return new Intl.DateTimeFormat('en-GB', {
       timeZone: zone, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -149,29 +163,56 @@
     icon: 'clock',
     description: 'Turn Unix time and other date formats into readable dates.',
     keywords: ['timestamp', 'unix', 'epoch', 'time', 'date', 'iso 8601', 'utc', 'timezone', 'excel', 'convert', 'datum', 'zeit', 'uhrzeit', 'zeitstempel', 'zeitzone'],
-    logic: { parse: parse, formats: formats, isoWeek: isoWeek, relative: relative },
+    logic: { parse: parse, formats: formats, isoWeek: isoWeek, relative: relative, monthWeeks: monthWeeks },
     render: function (container, ui) {
       var h = ui.h;
       var store = global.Toolbox.storage;
       var opts = store.read('timestamp.options', { mode: 'auto', zone: 'UTC' });
       var nowValue = h('code', {});
-      var result = h('div', {});
+      var result = h('div', { class: 'stack' });
+      var when = h('div', { class: 'when-row' });
+      var shown = null;
+      var relText = h('p', { class: 'when__relative' });
       var info = h('p', { class: 'muted' });
       var input = ui.textField({ label: 'Timestamp or date', placeholder: '1765915200, 2026-12-16T20:00:00Z, 16.12.2026 21:00', onInput: run });
       var ticker = setInterval(tick, 1000);
 
       function tick() {
         nowValue.textContent = String(Math.floor(Date.now() / 1000));
+        if (shown) relText.textContent = relative(shown, new Date());
+      }
+
+      /* The date in words, how far away it is, and where it sits in its month. Local time. */
+      function showWhen(date) {
+        shown = date;
+        when.textContent = '';
+        relText.textContent = relative(date, new Date());
+        var weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(date);
+        var long = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+        var clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date);
+        var title = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(date);
+        when.appendChild(h('div', { class: 'when' }, [
+          h('p', { class: 'when__date' }, [weekday, h('br'), long]),
+          h('p', { class: 'when__time' }, clock),
+          relText
+        ]));
+        when.appendChild(ui.monthCalendar({ title: title, weeks: monthWeeks(date.getFullYear(), date.getMonth()), mark: date.getDate() }));
       }
 
       function run() {
         result.textContent = '';
+        when.textContent = '';
+        shown = null;
         try {
           var parsed = parse(input.value(), opts.mode);
-          info.textContent = 'Read as ' + KIND_LABEL[parsed.kind] + '.';
-          info.className = 'muted';
+          info.textContent = '';
+          info.hidden = true;
+          whenPanel.setMeta('Read as ' + KIND_LABEL[parsed.kind]);
           result.appendChild(ui.keyValue(formats(parsed.date, { zone: opts.zone })));
+          showWhen(parsed.date);
         } catch (err) {
+          info.hidden = false;
+          whenPanel.setMeta('');
           info.textContent = err.message;
           info.className = 'muted' + (input.value().trim() ? ' is-error' : '');
         }
@@ -200,11 +241,14 @@
             h('span', { class: 'toolbar__spacer' }),
             h('span', { class: 'muted' }, ['Now: ', nowValue]),
             ui.copyButton(function () { return nowValue.textContent; }, { variant: 'ghost' })
-          ]),
-          info
+          ])
         ]
       }).el);
-      container.appendChild(result);
+      var whenPanel = ui.panel({ title: 'When', padded: true, body: [info, when] });
+      container.appendChild(h('div', { class: 'grid-2 grid-2--wide-right' }, [
+        whenPanel.el,
+        ui.panel({ title: 'Formats', body: [result] }).el
+      ]));
       tick();
       input.set(String(Math.floor(Date.now() / 1000)));
       run();

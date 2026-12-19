@@ -830,3 +830,18 @@ a.btn { text-decoration: none; }
 .image-preview--fit { position: relative; flex: 1 1 0; min-height: 160px; }
 .image-preview--fit canvas { position: absolute; top: var(--space-4); left: var(--space-4); width: calc(100% - 2 * var(--space-4)); height: calc(100% - 2 * var(--space-4)); max-width: none; max-height: none; object-fit: contain; }
 .image-preview.is-sample canvas { opacity: 0.15; }
+
+/* When: a date in words with its relative time (timestamp) */
+.when-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.when { display: flex; flex-direction: column; gap: var(--space-1); }
+.when p { margin: 0; }
+.when__date { font-size: var(--text-lg); font-weight: 600; }
+.when__time { font-family: var(--font-mono); font-size: var(--text-xl); }
+.when__relative { color: var(--color-accent); font-weight: 600; }
+
+/* Month calendar with one marked day */
+.month-cal { border-collapse: separate; border-spacing: 1px; font-size: var(--text-xs); }
+.month-cal__title { text-align: left; font-weight: 600; padding-bottom: var(--space-1); }
+.month-cal th { color: var(--color-muted); font-weight: 500; padding: 0 var(--space-1); }
+.month-cal__day { text-align: center; padding: 2px; min-width: 1.75em; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
+.month-cal__day.is-mark { background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
