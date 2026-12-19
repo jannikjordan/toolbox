@@ -411,17 +411,20 @@
       var start = opts.header ? 1 : 0;
       var controls = h('tr', { class: 'grid-table__controls' }, [h('th', { class: 'grid-table__corner' })].concat(
         range(cols).map(function (c) {
+          var tag = opts.columnTag ? opts.columnTag(c) : '';
           return h('th', {}, [
             iconButton('Sort by column ' + (c + 1), 'arrow-up-down', function () { opts.onSort(c); }),
-            iconButton('Delete column ' + (c + 1), 'x', function () { opts.onDeleteCol(c); })
+            iconButton('Delete column ' + (c + 1), 'x', function () { opts.onDeleteCol(c); }),
+            tag ? h('span', { class: 'grid-table__tag grid-table__tag--' + tag.replace(/\W/g, ''), title: 'Column type: ' + tag }, tag) : null
           ]);
         })
       ));
       var body = [];
       for (var r = 0; r < limit; r++) {
         var isHeader = opts.header && r === 0;
-        body.push(h('tr', { class: isHeader ? 'grid-table__head' : null }, [
-          h('th', { class: 'grid-table__rownum' }, [
+        var flag = opts.rowFlag ? opts.rowFlag(r) : '';
+        body.push(h('tr', { class: (isHeader ? 'grid-table__head' : '') + (flag ? ' is-flagged' : '') || null }, [
+          h('th', { class: 'grid-table__rownum', title: flag || null }, [
             isHeader ? h('span', { class: 'muted' }, 'Head') : h('span', {}, String(r - start + 1)),
             iconButton('Delete row ' + (r + 1), 'x', (function (row) { return function () { opts.onDeleteRow(row); }; })(r))
           ])

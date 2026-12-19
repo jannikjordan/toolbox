@@ -64,3 +64,10 @@ test('csv to sql: column type detection', () => {
   assert.deepEqual(columnKind(['12.000', '1,5']), { type: 'decimal', german: true });
   assert.equal(columnKind(['2025-01-01']).type, 'text');
 });
+
+test('csv: short rows are listed and column types guessed', () => {
+  const r = csv.parse('name;n;day;ok\nAnna;1;2024-03-01;yes\nBen;2,5\nCara;3;01.02.2025;no');
+  assert.deepEqual(r.short, [2]);
+  assert.deepEqual(csv.columnTypes(r.rows, true), ['text', 'number', 'date', 'yes/no']);
+  assert.deepEqual(csv.columnTypes([['a', 'b'], ['', '0012']], true), ['empty', 'text']);
+});

@@ -876,3 +876,13 @@ a.btn { text-decoration: none; }
 /* Line marks in a code view: removed and changed lines (line tools) */
 .tok-line-del { color: var(--color-danger); text-decoration: line-through; background: var(--color-danger-bg); }
 .tok-line-trim { color: var(--color-warn-text); background: var(--color-warn-bg); text-decoration: underline dotted; }
+
+/* Grid table extras: a type tag per column and flagged rows (CSV editor) */
+.grid-table__tag { display: inline-block; margin-left: var(--space-1); padding: 0 var(--space-2); border-radius: 999px; background: var(--color-segment-bg); color: var(--color-text-2); font-size: var(--text-xs); font-weight: 500; vertical-align: middle; }
+.grid-table__tag--number { background: var(--color-code-num); color: var(--color-surface); }
+.grid-table__tag--date { background: var(--color-code-fn); color: var(--color-surface); }
+.grid-table__tag--yesno { background: var(--color-code-kw); color: var(--color-surface); }
+.grid-table__tag--empty { color: var(--color-muted); }
+.grid-table tr.is-flagged > .grid-table__rownum { background: var(--color-warn-bg); color: var(--color-warn-text); font-weight: 600; }
+.grid-table tr.is-flagged > .grid-table__rownum::after { content: " !"; }
+.muted.is-warn { color: var(--color-warn-text); }
