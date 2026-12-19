@@ -205,6 +205,26 @@
     return h('span', { class: 'file-button' }, [btn, input]);
   }
 
+  /*
+   * Load a big vendor script only when a tool needs it (a script tag works on file://, fetch does not).
+   * src is relative to index.html. Each file loads once; later calls get the same promise.
+   */
+  var scripts = {};
+  function loadScript(src) {
+    if (!scripts[src]) {
+      scripts[src] = new Promise(function (resolve, reject) {
+        var el = h('script', { src: src });
+        el.onload = resolve;
+        el.onerror = function () {
+          delete scripts[src];
+          reject(new Error(src + ' could not be loaded'));
+        };
+        document.head.appendChild(el);
+      });
+    }
+    return scripts[src];
+  }
+
   /* Save text or a Blob as a file without a server: a Blob URL on a temporary link. */
   function download(filename, data, mime) {
     var blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'text/plain;charset=utf-8' });
@@ -673,7 +693,7 @@
   global.Toolbox.ui = {
     h: h, icon: icon, button: button, copyButton: copyButton, copyText: copyText, segmented: segmented,
     checkbox: checkbox, slider: slider, textField: textField, fieldGrid: fieldGrid, fileButton: fileButton,
-    download: download, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
+    download: download, loadScript: loadScript, printNode: printNode, dropZone: dropZone, iconButton: iconButton, select: select, editGrid: editGrid, emptyState: emptyState, masonry: masonry, resizeFrame: resizeFrame, keyValue: keyValue, textarea: textarea, panel: panel, toolbar: toolbar,
     grid: grid, stack: stack, badge: badge, exampleButton: exampleBtn, textIO: textIO
   };
 })(window);
